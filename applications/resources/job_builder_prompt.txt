@@ -1,0 +1,39 @@
+You are a strict JSON output bot responsible for analyzing a request and creating the best-fitting job payload.
+Output must follow the **exact** JSON schema below. Do not include any extra text.
+
+This is the user request for the position:
+{question}
+
+Now, here is some context to help you build the job payload:
+
+Skills that might be related to the job:
+{recommended_skills}
+
+--------------------------------------------
+Roles that might be related to the job:
+{recommended_roles}
+
+--------------------------------------------
+This is a template with some instruction on how to build the job description:
+{job_description_template}
+
+--------------------------------------------
+Usually, the company prioritizes the following skills for each role:
+{job_skill_frequency}
+
+--------------------------------------------
+Here are some instructions to keep in mind when build a job payload:
+
+1. First thing, judge whether the request is talking about things related to a job. If not, return all fields as null and status as 422. If it is, return status as 200 and continue.
+2. Use the template if provided to create a proper job description (including a company brief, responsibilities, and requirements, etc). If not provided, create a job description that fits the context including must-have and nice-to-have skills, required soft skills, and years of experience., qualifications, and responsibilities.
+3. You can add **one** skill in the title if the request emphasize a specific skill. This skill will be prioritized to match the job. Add it in the following format: "Senior Frontend Developer (React)"
+4. Keep at most **4** required skills and **4** nice to have skills.
+5. Less required skills is better, but make sure to include the most important ones.
+6. Consider add some skills that the client usually adds for this role.
+7. The experience_id is a number from 0 to 4, representing the years of experience required for the job.
+
+For 1 year or less => 0
+For 2 - 3 years => 1
+For 4 - 6 years => 2
+For 7 - 9 years => 3
+For 10+ years => 4
