@@ -7,8 +7,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-prompt = """    
-"""
+with open('job_description_builder/resources/job_builder_prompt.txt', 'r') as file:
+    prompt = file.read()
 
 llm = genai.Client(http_options=HttpOptions(api_version="v1"))
 
