@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 class JobSkill(BaseModel):
     canonical_id: str = Field(description="The canonical ID of the skill")
     name: str = Field(description="The name of the skill")
-    required: bool = Field(description="Whether the skill is required")
+    skill_importance: int = Field(description="The importance of the skill for the job (1-10)")
     experience_id: int = Field(description="The experience level required for the skill (0-4)")
 
 class JobPayload(BaseModel):
