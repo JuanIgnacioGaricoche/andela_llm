@@ -1,5 +1,5 @@
 .env
-applications/templates/*json
+job_description_builder/templates/*json
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

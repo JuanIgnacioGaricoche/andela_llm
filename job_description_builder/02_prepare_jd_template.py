@@ -8,16 +8,6 @@ from dotenv import load_dotenv
 load_dotenv()
 
 prompt = """    
-You are going to receive a handful of job description from {company}, and you need to generate a job description template personalized to them that compiles all the patterns presented:
-- Use {{}} to represent the variable parts of the job descriptions.
-- Keep all the parts unrelated to the position as static information within the template (such as the company's name, short description, location, etc).
-- Give some instructions to the user on how to fill the template in the end of the template, and ensure that the response is clear to understand what is instruction and what is the template itself. 
-- Don't add any kind of template title like "Job Description Template". Ensure that the template is the closest the provided job description.
-- Add some information about how the qualifications and responsibilities are build as well. Which things are usually asked for some roles.
-- Understand what the client usually highlights in their job descriptions, and how they write them.
-- Don't include additional text such as "Here it is" or something that is not the template.
-- Provide only the template in the result.
-----------------------------------------
 """
 
 llm = genai.Client(http_options=HttpOptions(api_version="v1"))

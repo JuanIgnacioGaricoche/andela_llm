@@ -1,0 +1,87 @@
+import json
+import psycopg2
+import numpy as np
+from vertexai.language_models import TextEmbeddingInput, TextEmbeddingModel
+from job_description_builder.payload_models.job_payload import JobPayload
+from langchain_google_vertexai import ChatVertexAI
+
+class JobPostGenerator:
+    def __init__(self, dbname, user, password, port, host):
+        self.embedding_model = TextEmbeddingModel.from_pretrained("text-embedding-005")
+        self.task = "RETRIEVAL_DOCUMENT"
+        self.conn = psycopg2.connect(
+            dbname=dbname,
+            user=user,
+            password=password,
+            port=port,
+            host=host
+        )
+
+    def load_client_info(self):
+        with open('job_description_builder/templates/job_description_templates.json', 'r') as file:
+            client_jd_templates = json.load(file)
+        with open('job_description_builder/templates/client_skills.json', 'r') as file:
+            client_skills = json.load(file)
+        return client_jd_templates, client_skills
+
+    def search_similar_skills(self, query_embedding, top_k=15):
+        with self.conn.cursor() as cur:
+            embedding = np.array(query_embedding).tolist()
+            cur.execute("""
+                SELECT skill_name, canonical_id
+                FROM skills
+                ORDER BY embedding <=> %s::vector
+                LIMIT %s;
+            """, (embedding, top_k))
+            results = cur.fetchall()
+        return results
+
+    def search_similar_roles(self, query_embedding, top_k=5):
+        with self.conn.cursor() as cur:
+            embedding = np.array(query_embedding).tolist()
+            cur.execute("""
+                SELECT role_id, role_name
+                FROM role
+                ORDER BY embedding <=> %s::vector
+                LIMIT %s;
+            """, (embedding, top_k))
+            results = cur.fetchall()
+        return results
+
+    def enrich_llm_prompt(self, question, role_results, skill_results, client_skills, client_template):
+        with open('job_description_builder/resources/job_builder_prompt.txt', 'r') as file:
+            prompt = file.read()
+        prompt = prompt.format(
+            question=question,
+            recommended_skills="\n".join([f"Skill Name: {skill[0]}, Canonical ID {skill[1]}" for skill in skill_results]),
+            recommended_roles="\n".join([f"Role: {role[1]}, Role ID: {role[0]}" for role in role_results]),
+            job_description_template=client_template,
+            job_skill_frequency=client_skills
+        )
+        return prompt
+
+    def create_job_post_information(self, question, client):
+        query_embedding = self.embedding_model.get_embeddings([TextEmbeddingInput(question, self.task)])[0].values
+        skill_results = self.search_similar_skills(query_embedding)
+        role_results = self.search_similar_roles(query_embedding)
+
+        all_client_jd_templates, all_client_skills = self.load_client_info()
+        client_template = all_client_jd_templates[client]
+        client_skills = all_client_skills[client]
+        client_skills = {role: values for role, values in client_skills.items() if role in [r[1] for r in role_results[:5]]}
+
+        prompt = self.enrich_llm_prompt(question, role_results, skill_results, client_skills, client_template)
+
+        llm = ChatVertexAI(model="gemini-1.5-flash", temperature=0)
+        structured_llm = llm.with_structured_output(JobPayload)
+        job_data = structured_llm.invoke(prompt)
+        if job_data is None:
+            return {"status": 422, "message": "Failed to retrieve data from VertexAI."}, [], [], {}, ""
+        return job_data.model_dump(), skill_results, role_results, client_skills, client_template
+
+if __name__ == "__main__":
+    job_description = "I want a data scientist with some experience using LLMs, langchain, PyTorch, etc."
+    client = "GitHub"
+    generator = JobPostGenerator(dbname="pgvectordb", user="myuser", password="mypassword", port=5483, host="localhost")
+    job_data = generator.create_job_post_information(job_description, client)
+    print(job_data)
