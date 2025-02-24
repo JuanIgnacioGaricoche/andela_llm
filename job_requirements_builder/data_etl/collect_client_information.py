@@ -1,6 +1,5 @@
 import pandas as pd
 from sqlalchemy import create_engine, text
-from dotenv import load_dotenv
 from google.cloud import storage
 
 import os
@@ -10,7 +9,6 @@ import logging
 class ClientInformationCollector:
     def __init__(self):
         # Load environment variables
-        load_dotenv()
 
         # Database connection parameters from .env
         self.DB_USER = os.getenv("JOBS_DB_USER")

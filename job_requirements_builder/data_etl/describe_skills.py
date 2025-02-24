@@ -2,7 +2,6 @@ import json
 import pandas as pd
 from sqlalchemy import create_engine, text
 import os
-from dotenv import load_dotenv
 from google import genai
 from google.genai.types import HttpOptions
 from tqdm import tqdm
@@ -11,7 +10,7 @@ import google.genai.errors as genai_errors
 
 class SkillDescriber:
     def __init__(self):
-        load_dotenv()
+        
         self.additional_context = {
             "Less": "LeSS (Large-Scale Scrum) is an agile framework designed to scale Scrum practices across multiple teams, maintaining the core principles of one-team Scrum while fostering collaboration and alignment across all teams working on a single product. By focusing on a unified Product Backlog, one Product Owner, and cross-functional teams, LeSS ensures that all teams work together toward delivering a common, shippable product increment every Sprint. It introduces key practices like coordinated Sprint Planning, shared Daily Scrums, and overall retrospectives to improve system-wide performance, enabling organizations to scale agile efficiently while maintaining adaptability and focus.",
             "Travis": "Travis CI is a powerful CI/CD tool designed for a seamless developer experience with minimal configuration. By using a simple YAML syntax, developers can automate complex workflows and reduce configuration overhead, perfect for small-to-midsize teams. With features like parallel builds, build matrix, continuous analysis, and powerful integrations, Travis CI enables faster, more reliable deployments. It supports 30+ languages, secure secrets management, and Docker compatibility, while providing easy scaling through cloud environments. For enterprise-level needs, it offers customization and integration with GitHub Enterprise, ensuring high security and smooth deployment workflows.",
