@@ -5,7 +5,7 @@ from vertexai.language_models import TextEmbeddingInput, TextEmbeddingModel
 from job_requirements_builder.payload_models.job_payload import JobPayload
 from langchain_google_vertexai import ChatVertexAI
 
-class JobRequirementGenerator:
+class JobRequirementsGenerator:
     def __init__(self, dbname, user, password, port, host):
         self.embedding_model = TextEmbeddingModel.from_pretrained("text-embedding-005")
         self.task = "RETRIEVAL_DOCUMENT"
@@ -82,6 +82,6 @@ class JobRequirementGenerator:
 if __name__ == "__main__":
     job_description = "I want a data scientist with some experience using LLMs, langchain, PyTorch, etc."
     client = "GitHub"
-    generator = JobPostGenerator(dbname="pgvectordb", user="myuser", password="mypassword", port=5483, host="localhost")
+    generator = JobRequirementsGenerator(dbname="pgvectordb", user="myuser", password="mypassword", port=5483, host="localhost")
     job_data = generator.create_job_post_information(job_description, client)
     print(job_data)
