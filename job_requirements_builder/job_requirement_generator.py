@@ -2,10 +2,10 @@ import json
 import psycopg2
 import numpy as np
 from vertexai.language_models import TextEmbeddingInput, TextEmbeddingModel
-from job_description_builder.payload_models.job_payload import JobPayload
+from job_requirements_builder.payload_models.job_payload import JobPayload
 from langchain_google_vertexai import ChatVertexAI
 
-class JobPostGenerator:
+class JobRequirementGenerator:
     def __init__(self, dbname, user, password, port, host):
         self.embedding_model = TextEmbeddingModel.from_pretrained("text-embedding-005")
         self.task = "RETRIEVAL_DOCUMENT"

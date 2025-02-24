@@ -1,2 +1,0 @@
-from job_post_generator import JobPostGenerator
-from job_description_builder.payload_models.job_payload import JobPayload
