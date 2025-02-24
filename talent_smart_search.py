@@ -88,6 +88,8 @@ def create_job_post_information(question, client):
     if job_data is None:
         return {"status": 422, "message": "Failed to retrieve data from VertexAI."}, [], [], {}, ""
     job_data = job_data.model_dump()
+    if job_data['status'] == 422:
+        return {"status": 422, "message": "Your request was processed and we failed to identify a job."}, [], [], {}, ""
     job_data['skills'] = define_skill_importance(job_data['skills'])
     return job_data, skill_results, role_results, client_skills, client_template
 

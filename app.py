@@ -130,10 +130,7 @@ class SearchExperience:
             if st.session_state.job_data['status'] == 200:
                 self.display_job_post_form(st.session_state.job_data)
             else:
-                if "message" in st.session_state.job_data:
-                    st.error(st.session_state.job_data["message"])
-                else:
-                    st.error("Your request was processed and it's not related to a job.")
+                st.error(st.session_state.job_data["message"])
 
             # Display collected data
             st.markdown("---")
