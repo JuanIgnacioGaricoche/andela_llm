@@ -60,6 +60,12 @@ class JobRequirementsGenerator:
         )
         return prompt
 
+    def define_skill_importance(self, skill_results):
+        new_skills = [{'canonical_id': skill['canonical_id'], 'experience_id': skill['experience_id'],
+                       'required': skill['skill_importance'] > 3, 'name': skill['name']} for skill in skill_results
+                      if skill['skill_importance'] > 1]
+
+        return new_skills
     def create_job_post_information(self, question, client):
         query_embedding = self.embedding_model.get_embeddings([TextEmbeddingInput(question, self.task)])[0].values
         skill_results = self.search_similar_skills(query_embedding)
@@ -77,7 +83,11 @@ class JobRequirementsGenerator:
         job_data = structured_llm.invoke(prompt)
         if job_data is None:
             return {"status": 422, "message": "Failed to retrieve data from VertexAI."}, [], [], {}, ""
-        return job_data.model_dump(), skill_results, role_results, client_skills, client_template
+        job_data = job_data.model_dump()
+
+        job_data['skills'] = self.define_skill_importance(job_data['skills'])
+
+        return job_data, skill_results, role_results, client_skills, client_template
 
 if __name__ == "__main__":
     job_description = "I want a data scientist with some experience using LLMs, langchain, PyTorch, etc."
