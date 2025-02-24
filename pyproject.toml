@@ -3,7 +3,7 @@ name = "andela_llm"
 version = "0.0.1"
 description = "andela_llm"
 authors = ["Eduardo Heise <eduardo.heise@andela.com>", "Matheus Della <matheus.della@andela.com>"]
-packages = [{include = "job_description_builder"}]
+packages = [{include = "job_requirements_builder"}]
 
 
 [tool.poetry.dependencies]
