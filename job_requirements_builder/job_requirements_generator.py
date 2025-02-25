@@ -1,6 +1,8 @@
 import json
 import psycopg2
 import numpy as np
+from dotenv import load_dotenv
+load_dotenv()
 from vertexai.language_models import TextEmbeddingInput, TextEmbeddingModel
 from job_requirements_builder.payload_models.job_payload import JobPayload
 from langchain_google_vertexai import ChatVertexAI
@@ -18,9 +20,9 @@ class JobRequirementsGenerator:
         )
 
     def load_client_info(self):
-        with open('job_description_builder/templates/job_description_templates.json', 'r') as file:
+        with open('data_etl/templates/job_description_templates.json', 'r') as file:
             client_jd_templates = json.load(file)
-        with open('job_description_builder/templates/client_skills.json', 'r') as file:
+        with open('data_etl/templates/client_skills.json', 'r') as file:
             client_skills = json.load(file)
         return client_jd_templates, client_skills
 

@@ -1,5 +1,7 @@
 import json
 from time import sleep
+from dotenv import load_dotenv
+load_dotenv()
 from google import genai
 from google.genai.types import HttpOptions
 
@@ -45,7 +47,7 @@ class JobDescriptionBuilder:
 
 if __name__ == "__main__":
     builder = JobDescriptionBuilder(
-        prompt_file='resources/job_builder_prompt.txt',
+        prompt_file='templates/jd_template_prompt.txt',
         job_desc_file='templates/job_description_by_client.json',
         output_file='templates/job_description_templates.json'
     )

@@ -1,7 +1,8 @@
 import pandas as pd
 from sqlalchemy import create_engine, text
 from google.cloud import storage
-
+from dotenv import load_dotenv
+load_dotenv()
 import os
 import json
 import logging
@@ -21,7 +22,7 @@ class ClientInformationCollector:
 
         # Create an engine and connect to the database
         self.engine = create_engine(self.DB_URL)
-        self.bucket_name = os.getenv("andela-data-science-playground/talent_search_experience/")
+        self.bucket_name = "andela-data-science-playground"
 
 
     def upload_to_gcp(self, source_file_name, destination_blob_name):
@@ -38,7 +39,7 @@ class ClientInformationCollector:
     def build_skill_per_client(self):
         # Read SQL query from file
         try:
-            with open("resources/client_skill_count.sql", "r") as file:
+            with open("../resources/client_skill_count.sql", "r") as file:
                 sql_query = text(file.read())
 
             # Execute the query and load data into a Pandas DataFrame
@@ -48,13 +49,13 @@ class ClientInformationCollector:
 
             df['frequency'] = (df.jobs_with_skill / df.total_jobs).astype(float)
 
-            # Group by company_name and role_name, then sort and select top 5 skills
-            grouped = df.groupby(['company_name', 'role_name']).apply(
+            # Group by client_id and role_name, then sort and select top 5 skills
+            grouped = df.groupby(['client_id', 'role_name']).apply(
                 lambda x: x.nlargest(5, 'frequency')[['skill_name', 'frequency']].to_dict(orient='records')
             ).reset_index()
 
             # Convert the grouped DataFrame to a nested dictionary
-            client_skills = grouped.groupby('company_name').apply(
+            client_skills = grouped.groupby('client_id').apply(
                 lambda x: dict(zip(x['role_name'], x[0]))
             ).to_dict()
 
@@ -62,7 +63,7 @@ class ClientInformationCollector:
             with open(json_file_path, "w") as json_file:
                 json.dump(client_skills, json_file, indent=4)
 
-            self.upload_to_gcp(json_file_path, "client_skills.json")
+            self.upload_to_gcp(json_file_path, "job_requirements_builder/client_skills.json")
 
         except Exception as e:
             logging.error(f"Error on building skills per client: {e}")
@@ -71,7 +72,7 @@ class ClientInformationCollector:
 
     def build_job_description_template(self):
         # Read SQL query from file
-        with open("resources/job_descriptions.sql", "r") as file:
+        with open("../resources/job_descriptions.sql", "r") as file:
             sql_query = text(file.read())
 
         try:
@@ -81,13 +82,13 @@ class ClientInformationCollector:
                 df = pd.DataFrame(result.fetchall(), columns=result.keys())
 
             # Convert the DataFrame to a dictionary
-            job_description_by_client = df.groupby('company_name')['description'].apply(list).to_dict()
+            job_description_by_client = df.groupby('client_id')['description'].apply(list).to_dict()
 
             json_file_path = "templates/job_description_by_client.json"
             with open(json_file_path, "w") as json_file:
                 json.dump(job_description_by_client, json_file, indent=4)
 
-            self.upload_to_gcp(json_file_path, "job_description_by_client.json")
+            self.upload_to_gcp(json_file_path, "job_requirements_builder/job_description_by_client.json")
 
         except Exception as e:
             logging.error(f"Error on building job description template per client: {e}")

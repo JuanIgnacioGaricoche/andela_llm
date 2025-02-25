@@ -2,6 +2,8 @@ import json
 import pandas as pd
 from sqlalchemy import create_engine, text
 import os
+from dotenv import load_dotenv
+load_dotenv()
 from google import genai
 from google.genai.types import HttpOptions
 from tqdm import tqdm
@@ -25,7 +27,7 @@ class SkillDescriber:
         self.engine = create_engine(self.db_url)
 
     def load_skill_list(self):
-        with open("resources/valid_skills.sql", "r") as file:
+        with open("../resources/valid_skills.sql", "r") as file:
             sql_query = text(file.read())
         with self.engine.connect() as connection:
             result = connection.execute(sql_query)

@@ -13,7 +13,7 @@ skill_list AS (
   GROUP BY j.job_id
 ),
 company_info AS (
-  SELECT c.name as company_name, j.job_id, r.name as role_name, sl.skill_names
+  SELECT c.client_id, j.job_id, r.name as role_name, sl.skill_names
   FROM job j
   INNER JOIN opportunity o ON o.opportunity_id = j.opportunity_id
   INNER JOIN client c ON c.client_id = o.client_id
@@ -24,21 +24,21 @@ company_info AS (
 ),
 unnested_company_info AS (
     SELECT 
-        company_name,
+        client_id,
         job_id,
         role_name,
         skill_name
     FROM company_info, UNNEST(skill_names) AS skill_name
 )
 SELECT 
-    company_name,
+    client_id,
     role_name,
     skill_name,
     COUNT(job_id) AS jobs_with_skill,
-    SUM(COUNT(job_id)) OVER (PARTITION BY company_name, role_name) AS total_jobs
+    SUM(COUNT(job_id)) OVER (PARTITION BY client_id, role_name) AS total_jobs
 FROM unnested_company_info
-GROUP BY company_name, role_name, skill_name
+GROUP BY client_id, role_name, skill_name
 ORDER BY 
-    SUM(COUNT(job_id)) OVER (PARTITION BY company_name) DESC,
-    SUM(COUNT(job_id)) OVER (PARTITION BY company_name, role_name) DESC,
+    SUM(COUNT(job_id)) OVER (PARTITION BY client_id) DESC,
+    SUM(COUNT(job_id)) OVER (PARTITION BY client_id, role_name) DESC,
     COUNT(job_id) DESC;

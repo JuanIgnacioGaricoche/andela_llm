@@ -29,7 +29,7 @@ class PGVectorInitializer:
         return self.conn
 
     def initialize_vectordb(self):
-        with open("resources/initialize_vector_db.sql", "r") as file:
+        with open("../resources/initialize_vector_db.sql", "r") as file:
             sql_query = file.read()
         with self.conn.cursor() as cur:
             cur.execute(sql_query)
@@ -104,8 +104,8 @@ class PGVectorInitializer:
 
 if __name__ == "__main__":
     initializer = PGVectorInitializer(
-        s3_bucket_name="andela-data-science-playground/templates/",
-        s3_skill_list_key="skill_list.json",
-        s3_role_list_key="role_list.json"
+        s3_bucket_name="andela-data-science-playground",
+        s3_skill_list_key="job_description_builder/skill_list.json",
+        s3_role_list_key="job_description_builder/role_list.json"
     )
     initializer.run()
