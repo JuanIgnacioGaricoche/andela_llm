@@ -51,7 +51,7 @@ class JobRequirementsGenerator:
         return results
 
     def enrich_llm_prompt(self, question, role_results, skill_results, client_skills, client_template):
-        with open('job_description_builder/resources/job_builder_prompt.txt', 'r') as file:
+        with open('data_etl/templates/job_builder_prompt.txt', 'r') as file:
             prompt = file.read()
         prompt = prompt.format(
             question=question,
@@ -93,7 +93,7 @@ class JobRequirementsGenerator:
 
 if __name__ == "__main__":
     job_description = "I want a data scientist with some experience using LLMs, langchain, PyTorch, etc."
-    client = "GitHub"
+    client = "00aec858-5018-4d8e-a113-040aa27bb823"
     generator = JobRequirementsGenerator(dbname="pgvectordb", user="myuser", password="mypassword", port=5483, host="localhost")
     job_data = generator.create_job_post_information(job_description, client)
     print(job_data)
