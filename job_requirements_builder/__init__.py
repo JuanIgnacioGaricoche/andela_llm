@@ -1,0 +1,1 @@
+from job_requirements_builder.settings import *

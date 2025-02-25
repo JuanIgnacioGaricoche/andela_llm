@@ -2,6 +2,9 @@ import json
 import pandas as pd
 from sqlalchemy import create_engine, text
 import os
+
+from job_requirements_builder.settings import SKILLS_LIST_PATH
+from job_requirements_builder.utils import upload_to_gcp
 from dotenv import load_dotenv
 load_dotenv()
 from google import genai
@@ -66,6 +69,7 @@ class SkillDescriber:
             skill_list.append({"skill_name": skill_name, "canonical_id": skill_canonical_id, "skill_description": skill_description, "skill_id": skill_id})
             with open("templates/skill_list.json", "w") as json_file:
                 json.dump(skill_list, json_file, indent=4)
+        upload_to_gcp("templates/skill_list.json", SKILLS_LIST_PATH)
         print("Skill list JSON file created successfully!")
 
 if __name__ == "__main__":

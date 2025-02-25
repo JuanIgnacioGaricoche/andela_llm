@@ -3,6 +3,9 @@ import pandas as pd
 from sqlalchemy import create_engine, text
 import os
 from dotenv import load_dotenv
+
+from job_requirements_builder.settings import ROLES_LIST_PATH
+from job_requirements_builder.utils import upload_to_gcp
 load_dotenv()
 from google import genai
 from google.genai.types import HttpOptions
@@ -58,6 +61,7 @@ class RoleDescriber:
             role_list.append({"role_id": role_id, "role_name": role_name, "role_description": role_description})
             with open("templates/role_list.json", "w") as json_file:
                 json.dump(role_list, json_file, indent=4)
+        upload_to_gcp("templates/role_list.json", ROLES_LIST_PATH)
         print("Role list JSON file created successfully!")
 
 if __name__ == "__main__":

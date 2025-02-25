@@ -5,14 +5,18 @@ import psycopg2
 import numpy as np
 from tqdm import tqdm
 from vertexai.language_models import TextEmbeddingInput, TextEmbeddingModel
-import boto3
-from botocore.exceptions import NoCredentialsError
+from google.cloud import storage
+from google.auth.exceptions import DefaultCredentialsError
+from google.api_core.exceptions import InvalidArgument
+import logging
+from job_requirements_builder.settings import BUCKET_NAME, SKILLS_LIST_PATH, ROLES_LIST_PATH
+
 
 class PGVectorInitializer:
-    def __init__(self, s3_bucket_name, s3_skill_list_key, s3_role_list_key):
-        self.s3_bucket_name = s3_bucket_name
-        self.s3_skill_list_key = s3_skill_list_key
-        self.s3_role_list_key = s3_role_list_key
+    def __init__(self, gcs_bucket_name, gcs_skill_list_key, gcs_role_list_key):
+        self.gcs_bucket_name = gcs_bucket_name
+        self.gcs_skill_list_key = gcs_skill_list_key
+        self.gcs_role_list_key = gcs_role_list_key
         self.embedding_model = TextEmbeddingModel.from_pretrained("text-embedding-005")
         self.task = "RETRIEVAL_DOCUMENT"
         self.conn = psycopg2.connect(
@@ -23,7 +27,7 @@ class PGVectorInitializer:
             host=os.environ.get('PG_DB_HOST', 'localhost')
         )
 
-        self.s3_client = boto3.client('s3')
+        self.gcs_client = storage.Client()
 
     def get_pg_connection(self):
         return self.conn
@@ -64,19 +68,25 @@ class PGVectorInitializer:
             ))
             self.conn.commit()
 
-    def load_json_from_s3(self, key):
+    def load_json_from_gcs(self, key):
         try:
-            response = self.s3_client.get_object(Bucket=self.s3_bucket_name, Key=key)
-            return json.loads(response['Body'].read().decode('utf-8'))
-        except NoCredentialsError:
+            bucket = self.gcs_client.bucket(self.gcs_bucket_name)
+            blob = bucket.blob(key)
+            data = blob.download_as_string()
+            return json.loads(data)
+        except DefaultCredentialsError:
             print("Credentials not available")
             return None
 
     def load_skill_json_to_db(self, skill_df):
-        embeddings = self.embedding_model.get_embeddings([TextEmbeddingInput(text, self.task) for text in skill_df['skill_description']])
-        skill_df.loc[:, "embedding"] = [embedding.values for embedding in embeddings]
-        for skill_info in skill_df.to_dict(orient="records"):
-            self.insert_skill_record(skill_info)
+        try:
+            embeddings = self.embedding_model.get_embeddings(
+                [TextEmbeddingInput(text, self.task) for text in skill_df['skill_description']])
+            skill_df.loc[:, "embedding"] = [embedding.values for embedding in embeddings]
+            for skill_info in skill_df.to_dict(orient="records"):
+                self.insert_skill_record(skill_info)
+        except InvalidArgument as e:
+            logging.error(f"InvalidArgument error: {e}")
 
     def load_role_json_to_db(self, role_df):
         embeddings = self.embedding_model.get_embeddings([TextEmbeddingInput(text, self.task) for text in role_df['role_description']])
@@ -86,8 +96,8 @@ class PGVectorInitializer:
 
     def run(self):
         self.initialize_vectordb()
-        skill_list = self.load_json_from_s3(self.s3_skill_list_key)
-        role_list = self.load_json_from_s3(self.s3_role_list_key)
+        skill_list = self.load_json_from_gcs(self.gcs_skill_list_key)
+        role_list = self.load_json_from_gcs(self.gcs_role_list_key)
         if skill_list is not None:
             skill_df = pd.DataFrame(skill_list)
             chunk_size = 20
@@ -104,8 +114,8 @@ class PGVectorInitializer:
 
 if __name__ == "__main__":
     initializer = PGVectorInitializer(
-        s3_bucket_name="andela-data-science-playground",
-        s3_skill_list_key="job_description_builder/skill_list.json",
-        s3_role_list_key="job_description_builder/role_list.json"
+        gcs_bucket_name=BUCKET_NAME,
+        gcs_skill_list_key=SKILLS_LIST_PATH,
+        gcs_role_list_key=ROLES_LIST_PATH
     )
     initializer.run()
