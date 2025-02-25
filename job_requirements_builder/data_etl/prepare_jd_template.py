@@ -3,7 +3,7 @@ from time import sleep
 from dotenv import load_dotenv
 load_dotenv()
 from google import genai
-from job_requirements_builder.utils import upload_to_gcp
+from job_requirements_builder.utils import upload_to_gcp, load_json_from_gcs
 from job_requirements_builder.settings import JOB_DESCRIPTION_TEMPLATES
 from google.genai.types import HttpOptions
 import google.genai.errors as genai_errors
@@ -58,8 +58,9 @@ class JobDescriptionBuilder:
         return response.text
 
     def load_job_descriptions(self):
-        with open(self.job_desc_file, "r", encoding="utf-8") as f:
-            return json.load(f)
+        return load_json_from_gcs(self.job_desc_file)
+        #with open(self.job_desc_file, "r", encoding="utf-8") as f:
+        #    return json.load(f)
 
     def generate_templates(self):
         job_data = self.load_job_descriptions()
@@ -80,7 +81,7 @@ class JobDescriptionBuilder:
 if __name__ == "__main__":
     builder = JobDescriptionBuilder(
         prompt_file='templates/jd_template_prompt.txt',
-        job_desc_file='templates/job_description_by_client.json',
-        output_file='templates/job_description_templates.json'
+        job_desc_file='job_requirements_builder/templates/job_description_by_client.json',
+        output_file='job_requirements_builder/templates/job_description_templates.json'
     )
     builder.generate_templates()

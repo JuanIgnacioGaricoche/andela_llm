@@ -4,10 +4,11 @@ import numpy as np
 from dotenv import load_dotenv
 load_dotenv()
 from vertexai.language_models import TextEmbeddingInput, TextEmbeddingModel
+from job_requirements_builder.utils import load_json_from_gcs
 from job_requirements_builder.payload_models.job_payload import JobPayload
 from langchain_google_vertexai import ChatVertexAI
 
-class JobRequirementsGenerator:
+class JobRequirementsBuilder:
     def __init__(self, dbname, user, password, port, host):
         self.embedding_model = TextEmbeddingModel.from_pretrained("text-embedding-005")
         self.task = "RETRIEVAL_DOCUMENT"
@@ -18,12 +19,12 @@ class JobRequirementsGenerator:
             port=port,
             host=host
         )
+        self.all_client_jd_templates, self.all_client_skills = self.load_client_info()
+
 
     def load_client_info(self):
-        with open('data_etl/templates/job_description_templates.json', 'r') as file:
-            client_jd_templates = json.load(file)
-        with open('data_etl/templates/client_skills.json', 'r') as file:
-            client_skills = json.load(file)
+        client_jd_templates = load_json_from_gcs('job_requirements_builder/templates/job_description_templates.json')
+        client_skills = load_json_from_gcs('job_requirements_builder/client_skills.json')
         return client_jd_templates, client_skills
 
     def search_similar_skills(self, query_embedding, top_k=15):
@@ -73,9 +74,8 @@ class JobRequirementsGenerator:
         skill_results = self.search_similar_skills(query_embedding)
         role_results = self.search_similar_roles(query_embedding)
 
-        all_client_jd_templates, all_client_skills = self.load_client_info()
-        client_template = all_client_jd_templates[client]
-        client_skills = all_client_skills[client]
+        client_template = self.all_client_jd_templates[client]
+        client_skills = self.all_client_skills[client]
         client_skills = {role: values for role, values in client_skills.items() if role in [r[1] for r in role_results[:5]]}
 
         prompt = self.enrich_llm_prompt(question, role_results, skill_results, client_skills, client_template)
@@ -94,6 +94,6 @@ class JobRequirementsGenerator:
 if __name__ == "__main__":
     job_description = "I want a data scientist with some experience using LLMs, langchain, PyTorch, etc."
     client = "00aec858-5018-4d8e-a113-040aa27bb823"
-    generator = JobRequirementsGenerator(dbname="pgvectordb", user="myuser", password="mypassword", port=5483, host="localhost")
+    generator = JobRequirementsBuilder(dbname="pgvectordb", user="myuser", password="mypassword", port=5483, host="localhost")
     job_data = generator.create_job_post_information(job_description, client)
     print(job_data)

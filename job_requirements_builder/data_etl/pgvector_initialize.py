@@ -5,16 +5,14 @@ import psycopg2
 import numpy as np
 from tqdm import tqdm
 from vertexai.language_models import TextEmbeddingInput, TextEmbeddingModel
-from google.cloud import storage
-from google.auth.exceptions import DefaultCredentialsError
 from google.api_core.exceptions import InvalidArgument
 import logging
 from job_requirements_builder.settings import BUCKET_NAME, SKILLS_LIST_PATH, ROLES_LIST_PATH
+from job_requirements_builder.utils import load_json_from_gcs
 
 
 class PGVectorInitializer:
-    def __init__(self, gcs_bucket_name, gcs_skill_list_key, gcs_role_list_key):
-        self.gcs_bucket_name = gcs_bucket_name
+    def __init__(self, gcs_skill_list_key, gcs_role_list_key):
         self.gcs_skill_list_key = gcs_skill_list_key
         self.gcs_role_list_key = gcs_role_list_key
         self.embedding_model = TextEmbeddingModel.from_pretrained("text-embedding-005")
@@ -27,7 +25,6 @@ class PGVectorInitializer:
             host=os.environ.get('PG_DB_HOST', 'localhost')
         )
 
-        self.gcs_client = storage.Client()
 
     def get_pg_connection(self):
         return self.conn
@@ -68,15 +65,6 @@ class PGVectorInitializer:
             ))
             self.conn.commit()
 
-    def load_json_from_gcs(self, key):
-        try:
-            bucket = self.gcs_client.bucket(self.gcs_bucket_name)
-            blob = bucket.blob(key)
-            data = blob.download_as_string()
-            return json.loads(data)
-        except DefaultCredentialsError:
-            print("Credentials not available")
-            return None
 
     def load_skill_json_to_db(self, skill_df):
         try:
@@ -96,8 +84,8 @@ class PGVectorInitializer:
 
     def run(self):
         self.initialize_vectordb()
-        skill_list = self.load_json_from_gcs(self.gcs_skill_list_key)
-        role_list = self.load_json_from_gcs(self.gcs_role_list_key)
+        skill_list = load_json_from_gcs(self.gcs_skill_list_key)
+        role_list = load_json_from_gcs(self.gcs_role_list_key)
         if skill_list is not None:
             skill_df = pd.DataFrame(skill_list)
             chunk_size = 20
@@ -114,7 +102,6 @@ class PGVectorInitializer:
 
 if __name__ == "__main__":
     initializer = PGVectorInitializer(
-        gcs_bucket_name=BUCKET_NAME,
         gcs_skill_list_key=SKILLS_LIST_PATH,
         gcs_role_list_key=ROLES_LIST_PATH
     )
