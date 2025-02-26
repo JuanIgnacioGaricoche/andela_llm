@@ -1,4 +1,5 @@
 import json
+import os
 import psycopg2
 import numpy as np
 from dotenv import load_dotenv
@@ -20,6 +21,10 @@ class JobRequirementsBuilder:
             host=host
         )
         self.all_client_jd_templates, self.all_client_skills = self.load_client_info()
+        base_dir = os.path.dirname(__file__)
+        prompt_path = os.path.join(base_dir, 'data_etl', 'templates', 'job_builder_prompt.txt')
+        with open(prompt_path, 'r') as file:
+            self.prompt = file.read()
 
 
     def load_client_info(self):
@@ -52,9 +57,8 @@ class JobRequirementsBuilder:
         return results
 
     def enrich_llm_prompt(self, question, role_results, skill_results, client_skills, client_template):
-        with open('data_etl/templates/job_builder_prompt.txt', 'r') as file:
-            prompt = file.read()
-        prompt = prompt.format(
+
+        prompt = self.prompt.format(
             question=question,
             recommended_skills="\n".join([f"Skill Name: {skill[0]}, Canonical ID {skill[1]}" for skill in skill_results]),
             recommended_roles="\n".join([f"Role: {role[1]}, Role ID: {role[0]}" for role in role_results]),
@@ -73,9 +77,11 @@ class JobRequirementsBuilder:
         query_embedding = self.embedding_model.get_embeddings([TextEmbeddingInput(question, self.task)])[0].values
         skill_results = self.search_similar_skills(query_embedding)
         role_results = self.search_similar_roles(query_embedding)
-
-        client_template = self.all_client_jd_templates[client]
-        client_skills = self.all_client_skills[client]
+        try:
+            client_template = self.all_client_jd_templates[client]
+            client_skills = self.all_client_skills[client]
+        except KeyError:
+            return {"status": 400, "message": "Client_id not found."}, [], [], {}, ""
         client_skills = {role: values for role, values in client_skills.items() if role in [r[1] for r in role_results[:5]]}
 
         prompt = self.enrich_llm_prompt(question, role_results, skill_results, client_skills, client_template)
