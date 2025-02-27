@@ -16,3 +16,4 @@ class JobPayload(BaseModel):
     management_experience: bool = Field(description="Indicates if management experience is required")
     skills: List[JobSkill] = Field(description="A list of skills required for the job")
     status: int = Field(description="If the request was successful or not (200 for success, 422 for failure)")
+    years_work_experience: int = Field(description="The number of years of work experience required for the job")
