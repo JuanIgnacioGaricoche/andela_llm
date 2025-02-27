@@ -88,24 +88,25 @@ class JobRequirementsBuilder:
         return job_skills
 
     def create_job_post_information(self, question, client):
-        query_embedding = self.embedding_model.get_embeddings([TextEmbeddingInput(question, self.task)])[0].values
-        skill_results = self.search_similar_skills(query_embedding)
-        role_results = self.search_similar_roles(query_embedding)
-        client_template = self.all_client_jd_templates.get(client, {})
-        client_skills = self.all_client_skills.get(client, {})
-        client_skills = {role: values for role, values in client_skills.items() if role in [r[1] for r in role_results[:5]]}
+        try:
+            query_embedding = self.embedding_model.get_embeddings([TextEmbeddingInput(question, self.task)])[0].values
+            skill_results = self.search_similar_skills(query_embedding)
+            role_results = self.search_similar_roles(query_embedding)
+            client_template = self.all_client_jd_templates.get(client, {})
+            client_skills = self.all_client_skills.get(client, {})
+            client_skills = {role: values for role, values in client_skills.items() if role in [r[1] for r in role_results[:5]]}
 
-        prompt = self.enrich_llm_prompt(question, role_results, skill_results, client_skills, client_template)
+            prompt = self.enrich_llm_prompt(question, role_results, skill_results, client_skills, client_template)
 
-        llm = ChatVertexAI(model="gemini-1.5-flash", temperature=0)
-        structured_llm = llm.with_structured_output(JobPayload)
-        job_data = structured_llm.invoke(prompt)
-        if job_data is None:
-            return {"status": 422, "message": "Failed to retrieve data from VertexAI."}, [], [], {}, ""
-        job_data = job_data.model_dump()
-
-        job_data['skills'] = self.define_skill_importance(job_data['skills'])
-
+            llm = ChatVertexAI(model="gemini-1.5-flash", temperature=0)
+            structured_llm = llm.with_structured_output(JobPayload)
+            job_data = structured_llm.invoke(prompt)
+            if job_data is None:
+                return {"status": 422, "message": "Failed to retrieve data from VertexAI."}, [], [], {}, ""
+            job_data = job_data.model_dump()
+            job_data['skills'] = self.define_skill_importance(job_data['skills'])
+        except Exception as e:
+            return {"status": 422, "message": f"Failed to generate job requirements data. Error: {e}"}, [], [], {}, ""
         return job_data, skill_results, role_results, client_skills, client_template
 
 if __name__ == "__main__":
