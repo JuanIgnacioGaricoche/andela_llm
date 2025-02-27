@@ -91,11 +91,8 @@ class JobRequirementsBuilder:
         query_embedding = self.embedding_model.get_embeddings([TextEmbeddingInput(question, self.task)])[0].values
         skill_results = self.search_similar_skills(query_embedding)
         role_results = self.search_similar_roles(query_embedding)
-        try:
-            client_template = self.all_client_jd_templates[client]
-            client_skills = self.all_client_skills[client]
-        except KeyError:
-            return {"status": 400, "message": "Client_id not found."}, [], [], {}, ""
+        client_template = self.all_client_jd_templates.get(client, {})
+        client_skills = self.all_client_skills.get(client, {})
         client_skills = {role: values for role, values in client_skills.items() if role in [r[1] for r in role_results[:5]]}
 
         prompt = self.enrich_llm_prompt(question, role_results, skill_results, client_skills, client_template)
@@ -113,7 +110,7 @@ class JobRequirementsBuilder:
 
 if __name__ == "__main__":
     job_description = "I want a data scientist with some experience using LLMs, langchain, PyTorch, etc."
-    client = "00aec858-5018-4d8e-a113-040aa27bb823"
+    client = "00aec858-5018-2112332-a113-040aa27bb823"
     generator = JobRequirementsBuilder(dbname="pgvectordb", user="myuser", password="mypassword", port=5483, host="localhost")
     job_data = generator.create_job_post_information(job_description, client)
     print(job_data)
