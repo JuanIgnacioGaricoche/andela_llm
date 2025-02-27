@@ -21,11 +21,13 @@ class JobRequirementsBuilder:
             host=host
         )
         self.all_client_jd_templates, self.all_client_skills = self.load_client_info()
+        self.load_prompt()
+
+    def load_prompt(self):
         base_dir = os.path.dirname(__file__)
         prompt_path = os.path.join(base_dir, 'data_etl', 'templates', 'job_builder_prompt.txt')
         with open(prompt_path, 'r') as file:
             self.prompt = file.read()
-
 
     def load_client_info(self):
         client_jd_templates = load_json_from_gcs('job_requirements_builder/templates/job_description_templates.json')
