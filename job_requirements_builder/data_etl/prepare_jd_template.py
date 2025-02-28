@@ -71,7 +71,6 @@ class JobDescriptionBuilder:
             generic_template = self.invoke_chain(f"\n{'-' * 60}\n".join(job_data[client]['descriptions']), job_data[client]['client_name'])
             jd_templates[client] = {'template': generic_template, 'client_name': job_data[client]['client_name']}
             sleep(10)
-            break
         self.save_templates(jd_templates)
 
     def save_templates(self, jd_templates):
