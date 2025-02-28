@@ -2,8 +2,7 @@ import json
 import os
 import psycopg2
 import numpy as np
-from dotenv import load_dotenv
-load_dotenv()
+
 from vertexai.language_models import TextEmbeddingInput, TextEmbeddingModel
 from job_requirements_builder.utils import load_json_from_gcs
 from job_requirements_builder.payload_models.job_payload import JobPayload

@@ -2,11 +2,10 @@ import json
 import pandas as pd
 from sqlalchemy import create_engine, text
 import os
-from dotenv import load_dotenv
 
 from job_requirements_builder.settings import ROLES_LIST_PATH
 from job_requirements_builder.utils import upload_to_gcp
-load_dotenv()
+
 from google import genai
 from google.genai.types import HttpOptions
 from tqdm import tqdm

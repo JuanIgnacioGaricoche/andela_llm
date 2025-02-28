@@ -5,8 +5,7 @@ import os
 
 from job_requirements_builder.settings import SKILLS_LIST_PATH
 from job_requirements_builder.utils import upload_to_gcp
-from dotenv import load_dotenv
-load_dotenv()
+
 from google import genai
 from google.genai.types import HttpOptions
 from tqdm import tqdm

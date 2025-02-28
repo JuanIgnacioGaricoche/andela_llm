@@ -1,7 +1,6 @@
 import json
 from time import sleep
-from dotenv import load_dotenv
-load_dotenv()
+
 from google import genai
 from job_requirements_builder.utils import upload_to_gcp, load_json_from_gcs
 from job_requirements_builder.settings import JOB_DESCRIPTION_TEMPLATES
