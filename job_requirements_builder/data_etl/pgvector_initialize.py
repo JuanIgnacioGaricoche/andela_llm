@@ -13,6 +13,7 @@ from job_requirements_builder.utils import load_json_from_gcs
 
 class PGVectorInitializer:
     def __init__(self, gcs_skill_list_key, gcs_role_list_key):
+        self.base_dir = os.path.dirname(__file__)
         self.gcs_skill_list_key = gcs_skill_list_key
         self.gcs_role_list_key = gcs_role_list_key
         self.embedding_model = TextEmbeddingModel.from_pretrained("text-embedding-005")
@@ -30,7 +31,8 @@ class PGVectorInitializer:
         return self.conn
 
     def initialize_vectordb(self):
-        with open("../resources/initialize_vector_db.sql", "r") as file:
+        sql_file_path = os.path.join(self.base_dir, '..', 'resources', 'initialize_vector_db.sql')
+        with open(sql_file_path, "r") as file:
             sql_query = file.read()
         with self.conn.cursor() as cur:
             cur.execute(sql_query)

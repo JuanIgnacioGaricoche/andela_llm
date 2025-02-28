@@ -15,7 +15,8 @@ import google.genai.errors as genai_errors
 
 class SkillDescriber:
     def __init__(self):
-        
+        self.base_dir = os.path.dirname(__file__)
+
         self.additional_context = {
             "Less": "LeSS (Large-Scale Scrum) is an agile framework designed to scale Scrum practices across multiple teams, maintaining the core principles of one-team Scrum while fostering collaboration and alignment across all teams working on a single product. By focusing on a unified Product Backlog, one Product Owner, and cross-functional teams, LeSS ensures that all teams work together toward delivering a common, shippable product increment every Sprint. It introduces key practices like coordinated Sprint Planning, shared Daily Scrums, and overall retrospectives to improve system-wide performance, enabling organizations to scale agile efficiently while maintaining adaptability and focus.",
             "Travis": "Travis CI is a powerful CI/CD tool designed for a seamless developer experience with minimal configuration. By using a simple YAML syntax, developers can automate complex workflows and reduce configuration overhead, perfect for small-to-midsize teams. With features like parallel builds, build matrix, continuous analysis, and powerful integrations, Travis CI enables faster, more reliable deployments. It supports 30+ languages, secure secrets management, and Docker compatibility, while providing easy scaling through cloud environments. For enterprise-level needs, it offers customization and integration with GitHub Enterprise, ensuring high security and smooth deployment workflows.",
@@ -30,7 +31,8 @@ class SkillDescriber:
         self.engine = create_engine(self.db_url)
 
     def load_skill_list(self):
-        with open("../resources/valid_skills.sql", "r") as file:
+        sql_file_path = os.path.join(self.base_dir, '..', 'resources', 'valid_skills.sql')
+        with open(sql_file_path, "r") as file:
             sql_query = text(file.read())
         with self.engine.connect() as connection:
             result = connection.execute(sql_query)
@@ -61,17 +63,20 @@ class SkillDescriber:
 
     def run(self):
         skill_df = self.load_skill_list()
-        skill_list = json.load(open("templates/skill_list.json", "r")) if os.path.exists("templates/skill_list.json") else []
+        skill_list_path = os.path.join(self.base_dir, 'templates', 'skill_list.json')
+        skill_list = json.load(open(skill_list_path, "r")) if os.path.exists(skill_list_path) else []
         for skill_id, skill_name, skill_canonical_id in tqdm(skill_df.to_numpy(), desc="Processing skills"):
             if skill_name in [skill["skill_name"] for skill in skill_list]:
                 continue
             skill_description = self.build_skill_description(skill_name)
-            skill_list.append({"skill_name": skill_name, "canonical_id": skill_canonical_id, "skill_description": skill_description, "skill_id": skill_id})
-            with open("templates/skill_list.json", "w") as json_file:
+            skill_list.append(
+                {"skill_name": skill_name, "canonical_id": skill_canonical_id, "skill_description": skill_description,
+                 "skill_id": skill_id})
+            with open(skill_list_path, "w") as json_file:
                 json.dump(skill_list, json_file, indent=4)
-        upload_to_gcp("templates/skill_list.json", SKILLS_LIST_PATH)
+        upload_to_gcp(skill_list_path, SKILLS_LIST_PATH)
         print("Skill list JSON file created successfully!")
-
+        
 if __name__ == "__main__":
     describer = SkillDescriber()
     describer.run()

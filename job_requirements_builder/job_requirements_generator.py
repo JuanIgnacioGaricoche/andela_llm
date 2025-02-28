@@ -74,20 +74,7 @@ class JobRequirementsBuilder:
                        'required': skill['skill_importance'] > 3, 'name': skill['name']} for skill in skill_results
                       if skill['skill_importance'] > 1]
 
-        required_skills = {}
-        optional_skills = {}
-
-        for skill in new_skills:
-            if skill['required']:
-                required_skills[skill['name'].lower()] = 1  # Assuming a default value of 1
-            else:
-                optional_skills[skill['name'].lower()] = 1  # Assuming a default value of 1
-
-        job_skills = {
-            'required': required_skills,
-            'optional': optional_skills
-        }
-        return job_skills
+        return new_skills
 
     def create_job_post_information(self, question, client):
         try:

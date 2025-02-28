@@ -13,7 +13,7 @@ import logging
 class ClientInformationCollector:
     def __init__(self):
         # Load environment variables
-
+        self.base_dir = os.path.dirname(__file__)
         # Database connection parameters from .env
         self.DB_USER = os.getenv("JOBS_DB_USER")
         self.DB_PWD = os.getenv("JOBS_DB_PWD")
@@ -31,7 +31,8 @@ class ClientInformationCollector:
         # Read SQL query from file
         logging.info('Collection client skills information')
         try:
-            with open("../resources/client_skill_count.sql", "r") as file:
+            sql_file_path = os.path.join(self.base_dir, '..', 'resources', 'client_skill_count.sql')
+            with open(sql_file_path, "r") as file:
                 sql_query = text(file.read())
 
             # Execute the query and load data into a Pandas DataFrame
@@ -51,7 +52,7 @@ class ClientInformationCollector:
                 lambda x: dict(zip(x['role_name'], x[0]))
             ).to_dict()
 
-            json_file_path = "templates/client_skills.json"
+            json_file_path = os.path.join(self.base_dir, 'templates', 'client_skills.json')
             with open(json_file_path, "w") as json_file:
                 json.dump(client_skills, json_file, indent=4)
 
@@ -66,7 +67,8 @@ class ClientInformationCollector:
         # Read SQL query from file
         logging.info('Collection client job descriptions information')
 
-        with open("../resources/job_descriptions.sql", "r") as file:
+        sql_file_path = os.path.join(self.base_dir, '..', 'resources', 'job_descriptions.sql')
+        with open(sql_file_path, "r") as file:
             sql_query = text(file.read())
 
         try:

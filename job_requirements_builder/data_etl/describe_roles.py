@@ -15,6 +15,8 @@ import google.genai.errors as genai_errors
 
 class RoleDescriber:
     def __init__(self):
+        self.base_dir = os.path.dirname(__file__)
+
         self.DB_USER = os.getenv("JOBS_DB_USER")
         self.DB_PWD = os.getenv("JOBS_DB_PWD")
         self.DB_HOST = os.getenv("JOBS_DB_HOST")
@@ -53,15 +55,16 @@ class RoleDescriber:
 
     def process_roles(self):
         role_df = self.load_role_list()
-        role_list = json.load(open("templates/role_list.json", "r")) if os.path.exists("templates/role_list.json") else []
+        role_list_path = os.path.join(self.base_dir, 'templates', 'role_list.json')
+        role_list = json.load(open(role_list_path, "r")) if os.path.exists(role_list_path) else []
         for role_id, role_name in tqdm(role_df.to_numpy(), desc="Processing roles"):
             if role_name in [role["role_name"] for role in role_list]:
                 continue
             role_description = self.build_role_description(role_name)
             role_list.append({"role_id": role_id, "role_name": role_name, "role_description": role_description})
-            with open("templates/role_list.json", "w") as json_file:
+            with open(role_list_path, "w") as json_file:
                 json.dump(role_list, json_file, indent=4)
-        upload_to_gcp("templates/role_list.json", ROLES_LIST_PATH)
+        upload_to_gcp(role_list_path, ROLES_LIST_PATH)
         print("Role list JSON file created successfully!")
 
 if __name__ == "__main__":
