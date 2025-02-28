@@ -1,0 +1,99 @@
+name: Release AutoTag
+
+on:
+  workflow_dispatch:
+    inputs:
+      semver:
+        type: choice
+        description: 'Which version you want to increment? Use MAJOR, MINOR, or PATCH'
+        required: true
+        default: 'PATCH'
+        options: 
+        - PATCH
+        - MINOR
+        - MAJOR
+      label:
+        description: 'Add Labels. i.e final, alpha, rc'
+        required: false
+        default: ''
+
+env:
+  RELEASE_LINE_FORMAT: '- [[%h](https://www.github.com/${{github.repository}}/commit/%H)]: %s\n'
+
+jobs:
+  releasing:
+    name: Release to Production
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # Verify valid version input
+      - name: FAIL for invalid version inputs
+        if: ${{ !(github.event.inputs.semver  == 'MAJOR' || github.event.inputs.semver == 'MINOR' || github.event.inputs.semver == 'PATCH') }}
+        run: |
+          echo "::group::ERROR: INVALID VERSION INPUT"
+          echo "The version ${{github.event.inputs.semver}} is not a valid value."
+          echo "The value is case sensitive. Make sure you type it correctly."
+          echo "Version value MUST be either MAJOR, MINOR, or PATCH."
+          echo "::endgroup::"
+          exit 1
+
+      # Checkout sources
+      - name: Checkout
+        uses: actions/checkout@v2
+
+      # Get the latest tag and add it to a output variable
+      - name: Get latest tag
+        id: latest-tag
+        run: |
+          git fetch origin master
+          git fetch --tags
+          export VERSION=$(git describe --tags $(git rev-list --tags --max-count=1))
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      # Generate version number and date
+      - name: Generate semantic version
+        id: version-gen
+        run: |
+          VERSION="${{ steps.latest-tag.outputs.version }}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "${VERSION#v}"
+
+          if [ "${{ github.event.inputs.semver }}" = "MAJOR" ]; then
+            MAJOR=$((MAJOR+1))
+            MINOR=0
+            PATCH=0
+          elif [ "${{ github.event.inputs.semver }}" = "MINOR" ]; then
+            MINOR=$((MINOR+1))
+            PATCH=0
+          else
+            PATCH=$((PATCH+1))
+          fi
+
+          if [ "${{ github.event.inputs.label }}" != "" ]; then
+            VERSION="$MAJOR.$MINOR.$PATCH-${{ github.event.inputs.label }}"
+          else
+            VERSION="$MAJOR.$MINOR.$PATCH"
+          fi
+
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      # Create final form of semantic version
+      - name: Generate data file to use on release
+        run: |
+          echo "{ \"tag_name\": \"${{ steps.version-gen.outputs.version }}\", \"body\": \" ### Changelog\n\n" > data
+          git log --pretty="${{ env.RELEASE_LINE_FORMAT }}" \
+          ${{ steps.latest-tag.outputs.version }}..HEAD \
+          | sed 's|*|-|g' >> data
+          echo "\"}" >> data
+          cat data
+
+      # Create release using github API
+      - name: Create Release
+        run: |
+          curl \
+          -X POST \
+          -H "Accept: application/vnd.github.v3+json" \
+          -H "Authorization: Bearer ${{ secrets.REPO_GITHUB_TOKEN }}" \
+          https://api.github.com/repos/${{github.repository}}/releases \
+          -d @data
+
