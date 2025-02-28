@@ -1,14 +1,16 @@
 import json
+import os
 from time import sleep
 
 from google import genai
 from job_requirements_builder.utils import upload_to_gcp, load_json_from_gcs
-from job_requirements_builder.settings import JOB_DESCRIPTION_TEMPLATES
 from google.genai.types import HttpOptions
 import google.genai.errors as genai_errors
+from job_requirements_builder.settings import CLIENT_JOB_DESCRIPTION_PATH, JOB_DESCRIPTION_TEMPLATES
 
 class JobDescriptionBuilder:
     def __init__(self, prompt_file, job_desc_file, output_file):
+        self.base_dir = os.path.dirname(__file__)
         self.prompt_file = prompt_file
         self.job_desc_file = job_desc_file
         self.output_file = output_file
@@ -64,23 +66,24 @@ class JobDescriptionBuilder:
     def generate_templates(self):
         job_data = self.load_job_descriptions()
         jd_templates = {}
-        for client, descriptions in job_data.items():
-            print(f"Generating template for {client}...")
-            generic_template = self.invoke_chain(f"\n{'-' * 60}\n".join(descriptions), client)
-            jd_templates[client] = generic_template
+        for client in job_data.keys():
+            print(f"Generating template for {job_data[client]['client_name']}...")
+            generic_template = self.invoke_chain(f"\n{'-' * 60}\n".join(job_data[client]['descriptions']), job_data[client]['client_name'])
+            jd_templates[client] = {'template': generic_template, 'client_name': job_data[client]['client_name']}
             sleep(10)
             break
         self.save_templates(jd_templates)
 
     def save_templates(self, jd_templates):
-        upload_to_gcp(self.output_file, JOB_DESCRIPTION_TEMPLATES)
-        with open(self.output_file, "w", encoding="utf-8") as f:
+        local_path = os.path.join(self.base_dir, 'templates', 'job_description_templates.json')
+        with open(local_path, "w", encoding="utf-8") as f:
             json.dump(jd_templates, f, indent=4, ensure_ascii=False)
+        upload_to_gcp(local_path, JOB_DESCRIPTION_TEMPLATES)
 
 if __name__ == "__main__":
     builder = JobDescriptionBuilder(
         prompt_file='templates/jd_template_prompt.txt',
-        job_desc_file='job_requirements_builder/templates/job_description_by_client.json',
-        output_file='job_requirements_builder/templates/job_description_templates.json'
+        job_desc_file=CLIENT_JOB_DESCRIPTION_PATH,
+        output_file=JOB_DESCRIPTION_TEMPLATES
     )
     builder.generate_templates()
