@@ -61,6 +61,7 @@ class JobRequirementsBuilder:
 
         prompt = self.prompt.format(
             question=question,
+            company=client_skills["client_name"],
             recommended_skills="\n".join([f"Skill Name: {skill[0]}, Canonical ID {skill[1]}" for skill in skill_results]),
             recommended_roles="\n".join([f"Role: {role[1]}, Role ID: {role[0]}" for role in role_results]),
             job_description_template=client_template,
@@ -82,7 +83,7 @@ class JobRequirementsBuilder:
             role_results = self.search_similar_roles(query_embedding)
             client_template = self.all_client_jd_templates.get(client, {})
             client_skills = self.all_client_skills.get(client, {})
-            client_skills = {role: values for role, values in client_skills.items() if role in [r[1] for r in role_results[:5]]}
+            client_skills = {role: values for role, values in client_skills["skill_roles"].items() if role in [r[1] for r in role_results[:5]]}
 
             prompt = self.enrich_llm_prompt(question, role_results, skill_results, client_skills, client_template)
 

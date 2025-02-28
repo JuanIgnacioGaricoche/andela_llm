@@ -42,20 +42,23 @@ class ClientInformationCollector:
             df['frequency'] = (df.jobs_with_skill / df.total_jobs).astype(float)
 
             # Group by client_id and role_name, then sort and select top 5 skills
-            grouped = df.groupby(['client_id', 'role_name']).apply(
+            grouped = df.groupby(['client_id', 'client_name', 'role_name']).apply(
                 lambda x: x.nlargest(5, 'frequency')[['skill_name', 'frequency']].to_dict(orient='records')
             ).reset_index()
 
             # Convert the grouped DataFrame to a nested dictionary
             client_skills = grouped.groupby('client_id').apply(
-                lambda x: dict(zip(x['role_name'], x[0]))
+                lambda x: {
+                    "client_name": x['client_name'].iloc[0],
+                    "skill_roles": dict(zip(x['role_name'], x[0]))
+                }
             ).to_dict()
 
             json_file_path = os.path.join(self.base_dir, 'templates', 'client_skills.json')
             with open(json_file_path, "w") as json_file:
                 json.dump(client_skills, json_file, indent=4)
 
-            upload_to_gcp(json_file_path, CLIENT_SKILL_PATH)
+            # upload_to_gcp(json_file_path, CLIENT_SKILL_PATH)
 
         except Exception as e:
             logging.error(f"Error on building skills per client: {e}")
@@ -77,13 +80,18 @@ class ClientInformationCollector:
                 df = pd.DataFrame(result.fetchall(), columns=result.keys())
 
             # Convert the DataFrame to a dictionary
-            job_description_by_client = df.groupby('client_id')['description'].apply(list).to_dict()
+            job_description_by_client = df.groupby('client_id').apply(
+                lambda x: {
+                    "client_name": x['client_name'].iloc[0],
+                    "descriptions": x['description'].tolist()
+                }
+            ).to_dict()
 
             json_file_path = "templates/job_description_by_client.json"
             with open(json_file_path, "w") as json_file:
                 json.dump(job_description_by_client, json_file, indent=4)
 
-            upload_to_gcp(json_file_path, CLIENT_JOB_DESCRIPTION_PATH)
+            # upload_to_gcp(json_file_path, CLIENT_JOB_DESCRIPTION_PATH)
 
         except Exception as e:
             logging.error(f"Error on building job description template per client: {e}")

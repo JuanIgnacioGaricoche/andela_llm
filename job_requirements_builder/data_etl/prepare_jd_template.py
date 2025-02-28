@@ -64,9 +64,9 @@ class JobDescriptionBuilder:
     def generate_templates(self):
         job_data = self.load_job_descriptions()
         jd_templates = {}
-        for client, descriptions in job_data.items():
-            print(f"Generating template for {client}...")
-            generic_template = self.invoke_chain(f"\n{'-' * 60}\n".join(descriptions), client)
+        for client in job_data.keys():
+            print(f"Generating template for {job_data[client]['client_name']}...")
+            generic_template = self.invoke_chain(f"\n{'-' * 60}\n".join(job_data[client]['descriptions']), client)
             jd_templates[client] = generic_template
             sleep(10)
             break

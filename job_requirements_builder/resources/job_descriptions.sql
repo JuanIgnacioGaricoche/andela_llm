@@ -20,7 +20,7 @@ company_info AS (
     SELECT
         c.client_id,
         j.job_id,
-        r.name AS role_name,
+        r.name AS client_name,
     	j.description,
         j.created_at,
         rc.role_count,
@@ -39,7 +39,7 @@ selected_jobs AS (
 )
 SELECT
     client_id,
-    role_name,
+    client_name,
     job_id,
     description,
     created_at
