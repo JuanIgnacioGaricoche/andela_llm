@@ -57,14 +57,14 @@ class JobRequirementsBuilder:
             results = cur.fetchall()
         return results
 
-    def enrich_llm_prompt(self, question, role_results, skill_results, client_skills, client_template):
+    def enrich_llm_prompt(self, question, role_results, skill_results, client_skills, client_template, client_name):
 
         prompt = self.prompt.format(
             question=question,
-            company=client_skills["client_name"],
+            company=client_name,
             recommended_skills="\n".join([f"Skill Name: {skill[0]}, Canonical ID {skill[1]}" for skill in skill_results]),
             recommended_roles="\n".join([f"Role: {role[1]}, Role ID: {role[0]}" for role in role_results]),
-            job_description_template=client_template,
+            job_description_template=client_template["template"],
             job_skill_frequency=client_skills
         )
         return prompt
@@ -83,9 +83,10 @@ class JobRequirementsBuilder:
             role_results = self.search_similar_roles(query_embedding)
             client_template = self.all_client_jd_templates.get(client, {})
             client_skills = self.all_client_skills.get(client, {})
-            client_skills = {role: values for role, values in client_skills["skill_roles"].items() if role in [r[1] for r in role_results[:5]]}
+            client_name = client_skills.get("client_name", "")
+            client_skills = {role: values for role, values in client_skills.get("skill_roles",{}).items() if role in [r[1] for r in role_results[:5]]}
 
-            prompt = self.enrich_llm_prompt(question, role_results, skill_results, client_skills, client_template)
+            prompt = self.enrich_llm_prompt(question, role_results, skill_results, client_skills, client_template, client_name)
 
             llm = ChatVertexAI(model="gemini-1.5-flash", temperature=0)
             structured_llm = llm.with_structured_output(JobPayload)
@@ -100,7 +101,7 @@ class JobRequirementsBuilder:
 
 if __name__ == "__main__":
     job_description = "I want a data scientist with some experience using LLMs, langchain, PyTorch, etc."
-    client = "00aec858-5018-2112332-a113-040aa27bb823"
+    client = "00aec858-5018-4d8e-a113-040aa27bb823"
     generator = JobRequirementsBuilder(dbname="pgvectordb", user="myuser", password="mypassword", port=5483, host="localhost")
     job_data = generator.create_job_post_information(job_description, client)
     print(job_data)

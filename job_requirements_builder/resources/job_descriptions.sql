@@ -20,7 +20,7 @@ company_info AS (
     SELECT
         c.client_id,
         j.job_id,
-        r.name AS client_name,
+        c.name AS client_name,
     	j.description,
         j.created_at,
         rc.role_count,

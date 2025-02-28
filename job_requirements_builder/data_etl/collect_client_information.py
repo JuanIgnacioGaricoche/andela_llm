@@ -58,7 +58,7 @@ class ClientInformationCollector:
             with open(json_file_path, "w") as json_file:
                 json.dump(client_skills, json_file, indent=4)
 
-            # upload_to_gcp(json_file_path, CLIENT_SKILL_PATH)
+            upload_to_gcp(json_file_path, CLIENT_SKILL_PATH)
 
         except Exception as e:
             logging.error(f"Error on building skills per client: {e}")
@@ -91,7 +91,7 @@ class ClientInformationCollector:
             with open(json_file_path, "w") as json_file:
                 json.dump(job_description_by_client, json_file, indent=4)
 
-            # upload_to_gcp(json_file_path, CLIENT_JOB_DESCRIPTION_PATH)
+            upload_to_gcp(json_file_path, CLIENT_JOB_DESCRIPTION_PATH)
 
         except Exception as e:
             logging.error(f"Error on building job description template per client: {e}")
