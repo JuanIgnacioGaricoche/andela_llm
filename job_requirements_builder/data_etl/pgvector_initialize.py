@@ -35,12 +35,21 @@ class PGVectorInitializer:
         self.Session = sessionmaker(bind=self.engine)
 
     def initialize_vectordb(self):
-        sql_file_path = os.path.join(self.base_dir, '..', 'resources', 'initialize_vector_db.sql')
-        with open(sql_file_path, "r") as file:
-            sql_query = file.read()
-        with self.Session() as session:
-            session.execute(text(sql_query))
-            session.commit()
+        logging.info('Loading resources/initialize_vector_db.sql')
+        try:
+            sql_file_path = os.path.join(self.base_dir, '..', 'resources', 'initialize_vector_db.sql')
+            with open(sql_file_path, "r") as file:
+                sql_query = file.read()
+        except Exception as e:
+            logging.error(f'Error loading initialize_vector_db.sql: {e}')
+            raise
+        try:
+            with self.Session() as session:
+                session.execute(text(sql_query))
+                session.commit()
+        except Exception as e:
+            logging.error(f'Error initializing vector db queries: {e}')
+            raise
 
     def insert_skill_record(self, skill_info):
         embedding = np.array(skill_info['embedding']).tolist()
@@ -78,6 +87,7 @@ class PGVectorInitializer:
             session.commit()
 
     def load_skill_json_to_db(self, skill_df):
+        logging.info('Loading skill json to db')
         try:
             embeddings = self.embedding_model.get_embeddings(
                 [TextEmbeddingInput(text, self.task) for text in skill_df['skill_description']])
@@ -88,6 +98,7 @@ class PGVectorInitializer:
             logging.error(f"InvalidArgument error: {e}")
 
     def load_role_json_to_db(self, role_df):
+        logging.info('Loading role json to db')
         embeddings = self.embedding_model.get_embeddings(
             [TextEmbeddingInput(text, self.task) for text in role_df['role_description']])
         role_df.loc[:, "embedding"] = [embedding.values for embedding in embeddings]
@@ -106,6 +117,8 @@ class PGVectorInitializer:
             for start in tqdm(range(0, len(skill_df), chunk_size)):
                 chunk = skill_df.iloc[start:start + chunk_size]
                 self.load_skill_json_to_db(chunk)
+        else:
+            logging.error('Skill list not found')
 
         if role_list is not None:
             role_df = pd.DataFrame(role_list)
@@ -113,6 +126,8 @@ class PGVectorInitializer:
             for start in tqdm(range(0, len(role_df), chunk_size)):
                 chunk = role_df.iloc[start:start + chunk_size]
                 self.load_role_json_to_db(chunk)
+        else:
+            logging.error('Role list not found')
         logging.info('Vector Database initialized successfully!')
 
     def __del__(self):

@@ -7,7 +7,8 @@ from job_requirements_builder.utils import upload_to_gcp, load_json_from_gcs
 from google.genai.types import HttpOptions
 import google.genai.errors as genai_errors
 from job_requirements_builder.settings import CLIENT_JOB_DESCRIPTION_PATH, JOB_DESCRIPTION_TEMPLATES
-
+from dotenv import load_dotenv
+load_dotenv()
 
 class JobDescriptionBuilder:
     def __init__(self, prompt_file, job_desc_file, output_file):

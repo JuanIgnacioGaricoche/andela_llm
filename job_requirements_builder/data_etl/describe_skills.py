@@ -26,13 +26,17 @@ class SkillDescriber:
         self.engine = create_engine(self.DB_URL)
 
     def load_skill_list(self):
-        sql_file_path = os.path.join(self.base_dir, '..', 'resources', 'valid_skills.sql')
-        with open(sql_file_path, "r") as file:
-            sql_query = text(file.read())
-        with self.engine.connect() as connection:
-            result = connection.execute(sql_query)
-            df = pd.DataFrame(result.fetchall(), columns=result.keys())
-        return df.loc[df.name.isin(self.additional_context.keys()).values.argsort()[::-1]].reset_index(drop=True)
+        try:
+            sql_file_path = os.path.join(self.base_dir, '..', 'resources', 'valid_skills.sql')
+            with open(sql_file_path, "r") as file:
+                sql_query = text(file.read())
+            with self.engine.connect() as connection:
+                result = connection.execute(sql_query)
+                df = pd.DataFrame(result.fetchall(), columns=result.keys())
+            return df.loc[df.name.isin(self.additional_context.keys()).values.argsort()[::-1]].reset_index(drop=True)
+        except Exception as e:
+            logging.error('Error loading skill list {}'.format(e))
+            raise
 
     @retry_with_backoff(max_retries=5, exceptions=(genai_errors.ServerError,))
     def build_skill_description(self, skill_name):
