@@ -13,17 +13,19 @@ class ClientInformationCollector:
     def __init__(self):
         # Load environment variables
         self.base_dir = os.path.dirname(__file__)
-        # Database connection parameters from .env
         self.DB_USER = os.getenv("JOBS_DB_USER")
         self.DB_PWD = os.getenv("JOBS_DB_PWD")
         self.DB_HOST = os.getenv("JOBS_DB_HOST")
         self.DB_PORT = os.getenv("JOBS_DB_PORT")
         self.DB_NAME = os.getenv("JOBS_DB_NAME")
-
         self.DB_URL = f"postgresql://{self.DB_USER}:{self.DB_PWD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
-
         # Create an engine and connect to the database
-        self.engine = create_engine(self.DB_URL)
+        self.engine = create_engine(self.DB_URL,
+                                    pool_size=20,
+                                    max_overflow=0,
+                                    pool_recycle=200,
+                                    pool_pre_ping=True,
+                                    )
 
 
     def build_skill_per_client(self):

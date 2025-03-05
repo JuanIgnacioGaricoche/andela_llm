@@ -1,12 +1,13 @@
 import json
 import os
-from time import sleep
-
+from job_requirements_builder.utils import retry_with_backoff
 from google import genai
 from job_requirements_builder.utils import upload_to_gcp, load_json_from_gcs
 from google.genai.types import HttpOptions
 import google.genai.errors as genai_errors
 from job_requirements_builder.settings import CLIENT_JOB_DESCRIPTION_PATH, JOB_DESCRIPTION_TEMPLATES
+
+
 
 class JobDescriptionBuilder:
     def __init__(self, prompt_file, job_desc_file, output_file):
@@ -21,21 +22,18 @@ class JobDescriptionBuilder:
         with open(self.prompt_file, 'r') as file:
             return file.read()
 
+    @retry_with_backoff(max_retries=5, exceptions=(genai_errors.ServerError,))
     def invoke_chain(self, inputs, company):
-        try:
-            response = self.llm.models.generate_content(
-                model="gemini-1.5-pro",
-                contents=[
-                    self.prompt.format(company=company),
-                    inputs,
-                ]
-            )
-            return response.text
-        except genai_errors.ServerError as e:
-            print(e)
-            sleep(60)
-            return self.invoke_chain(inputs, company)
+        response = self.llm.models.generate_content(
+            model="gemini-1.5-pro",
+            contents=[
+                self.prompt.format(company=company),
+                inputs,
+            ]
+        )
+        return response.text
 
+    @retry_with_backoff(max_retries=5, exceptions=(genai_errors.ServerError,))
     def build_skill_description(self, skill_name):
         llm = genai.Client(http_options=HttpOptions(api_version="v1"))
         context = f"Additional Context: {self.additional_context.get(skill_name, '')}" if skill_name in self.additional_context else ""
@@ -45,32 +43,23 @@ class JobDescriptionBuilder:
         The skill that you must describe is: {skill_name}.
         {context}
         """
-        try:
-            response = llm.models.generate_content(
-                model="gemini-1.5-flash",
-                contents=[
-                    prompt
-                ]
-            )
-        except genai_errors.ServerError as e:
-            print(e)
-            sleep(60)
-            return self.build_skill_description(skill_name)
+        response = llm.models.generate_content(
+            model="gemini-1.5-flash",
+            contents=[prompt]
+        )
         return response.text
 
     def load_job_descriptions(self):
         return load_json_from_gcs(self.job_desc_file)
-        #with open(self.job_desc_file, "r", encoding="utf-8") as f:
-        #    return json.load(f)
 
     def generate_templates(self):
         job_data = self.load_job_descriptions()
         jd_templates = {}
         for client in job_data.keys():
             print(f"Generating template for {job_data[client]['client_name']}...")
-            generic_template = self.invoke_chain(f"\n{'-' * 60}\n".join(job_data[client]['descriptions']), job_data[client]['client_name'])
+            generic_template = self.invoke_chain(f"\n{'-' * 60}\n".join(job_data[client]['descriptions']),
+                                                 job_data[client]['client_name'])
             jd_templates[client] = {'template': generic_template, 'client_name': job_data[client]['client_name']}
-            sleep(10)
         self.save_templates(jd_templates)
 
     def save_templates(self, jd_templates):
@@ -78,6 +67,7 @@ class JobDescriptionBuilder:
         with open(local_path, "w", encoding="utf-8") as f:
             json.dump(jd_templates, f, indent=4, ensure_ascii=False)
         upload_to_gcp(local_path, JOB_DESCRIPTION_TEMPLATES)
+
 
 if __name__ == "__main__":
     builder = JobDescriptionBuilder(

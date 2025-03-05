@@ -22,7 +22,12 @@ class RoleDescriber:
         self.DB_PORT = os.getenv("JOBS_DB_PORT")
         self.DB_NAME = os.getenv("JOBS_DB_NAME")
         self.DB_URL = f"postgresql://{self.DB_USER}:{self.DB_PWD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
-        self.engine = create_engine(self.DB_URL)
+        self.engine = create_engine(self.DB_URL,
+                                    pool_size=20,
+                                    max_overflow=0,
+                                    pool_recycle=200,
+                                    pool_pre_ping=True,
+                                    )
         self.llm = genai.Client(http_options=HttpOptions(api_version="v1"))
 
     def load_role_list(self):

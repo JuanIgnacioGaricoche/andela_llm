@@ -2,8 +2,11 @@ from google.cloud import storage
 from job_requirements_builder.settings import BUCKET_NAME
 import logging
 import json
+import time
 from google.cloud import storage
 from google.auth.exceptions import DefaultCredentialsError
+from functools import wraps
+import random
 
 def upload_to_gcp(source_file_name, destination_blob_name):
     """Uploads a file to the GCP bucket."""
@@ -28,3 +31,33 @@ def load_json_from_gcs(key):
     except DefaultCredentialsError:
         print("Credentials not available")
         return None
+
+def retry_with_backoff(max_retries=5, base_delay=1, max_jitter=1, exceptions=(Exception,)):
+    """
+    Decorator to retry a function with exponential backoff on specified exceptions.
+
+    Args:
+        max_retries (int): Maximum number of retry attempts.
+        base_delay (float): Base delay in seconds (multiplied by 2^attempt).
+        max_jitter (float): Maximum random jitter in seconds to add to delay.
+        exceptions (tuple): Exceptions to catch and retry on.
+    """
+
+    def decorator(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            for attempt in range(max_retries):
+                try:
+                    return func(*args, **kwargs)
+                except exceptions as e:
+                    if attempt == max_retries - 1:  # Last attempt
+                        print(f"Failed after {max_retries} attempts in {func.__name__}: {e}")
+                        raise  # Re-raise after exhausting retries
+                    wait_time = (base_delay * (2 ** attempt)) + random.uniform(0, max_jitter)
+                    print(f"Error in {func.__name__}: {e}. Retrying in {wait_time:.2f} seconds... "
+                          f"(Attempt {attempt + 1}/{max_retries})")
+                    time.sleep(wait_time)
+
+        return wrapper
+
+    return decorator

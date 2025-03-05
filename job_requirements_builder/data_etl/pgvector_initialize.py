@@ -1,12 +1,13 @@
 import os
 import json
 import pandas as pd
-import psycopg2
 import numpy as np
 from tqdm import tqdm
 from vertexai.language_models import TextEmbeddingInput, TextEmbeddingModel
 from google.api_core.exceptions import InvalidArgument
 import logging
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
 from job_requirements_builder.settings import BUCKET_NAME, SKILLS_LIST_PATH, ROLES_LIST_PATH
 from job_requirements_builder.utils import load_json_from_gcs
 
@@ -18,55 +19,64 @@ class PGVectorInitializer:
         self.gcs_role_list_key = gcs_role_list_key
         self.embedding_model = TextEmbeddingModel.from_pretrained("text-embedding-005")
         self.task = "RETRIEVAL_DOCUMENT"
-        self.conn = psycopg2.connect(
-            dbname=os.environ.get('PG_DB_NAME', 'pgvectordb'),
-            user=os.environ.get('PG_DB_USER', 'myuser'),
-            password=os.environ.get('PG_DB_PWD', 'mypassword'),
-            port=os.environ.get('PG_DB_PORT', 5483),
-            host=os.environ.get('PG_DB_HOST', 'localhost')
+
+        # Create SQLAlchemy engine
+        self.engine = create_engine(
+            f"postgresql://"
+            f"{os.environ.get('PG_DB_USER', 'myuser')}:"
+            f"{os.environ.get('PG_DB_PWD', 'mypassword')}@"
+            f"{os.environ.get('PG_DB_HOST', 'localhost')}:"
+            f"{os.environ.get('PG_DB_PORT', 5483)}/"
+            f"{os.environ.get('PG_DB_NAME', 'pgvectordb')}",
+            pool_size=20,
+            max_overflow=0,
+            pool_recycle=200,
+            pool_pre_ping=True
         )
-
-
-    def get_pg_connection(self):
-        return self.conn
+        self.Session = sessionmaker(bind=self.engine)
 
     def initialize_vectordb(self):
         sql_file_path = os.path.join(self.base_dir, '..', 'resources', 'initialize_vector_db.sql')
         with open(sql_file_path, "r") as file:
             sql_query = file.read()
-        with self.conn.cursor() as cur:
-            cur.execute(sql_query)
-            self.conn.commit()
+        with self.Session() as session:
+            session.execute(text(sql_query))
+            session.commit()
 
     def insert_skill_record(self, skill_info):
-        with self.conn.cursor() as cur:
-            embedding = np.array(skill_info['embedding']).tolist()
-            cur.execute("""
-                INSERT INTO skills (skill_id, canonical_id, skill_name, skill_description, embedding)
-                VALUES (%s, %s, %s, %s, %s)
-            """, (
-                skill_info['skill_id'],
-                skill_info['canonical_id'],
-                skill_info['skill_name'],
-                skill_info['skill_description'],
-                embedding
-            ))
-            self.conn.commit()
+        embedding = np.array(skill_info['embedding']).tolist()
+        with self.Session() as session:
+            session.execute(
+                text("""
+                    INSERT INTO skills (skill_id, canonical_id, skill_name, skill_description, embedding)
+                    VALUES (:skill_id, :canonical_id, :skill_name, :skill_description, :embedding)
+                """),
+                {
+                    "skill_id": skill_info['skill_id'],
+                    "canonical_id": skill_info['canonical_id'],
+                    "skill_name": skill_info['skill_name'],
+                    "skill_description": skill_info['skill_description'],
+                    "embedding": str(embedding)  # Convert to string for vector type
+                }
+            )
+            session.commit()
 
     def insert_role_record(self, role_info):
-        with self.conn.cursor() as cur:
-            embedding = np.array(role_info['embedding']).tolist()
-            cur.execute("""
-                INSERT INTO role (role_id, role_name, role_description, embedding)
-                VALUES (%s, %s, %s, %s)
-            """, (
-                role_info['role_id'],
-                role_info['role_name'],
-                role_info['role_description'],
-                embedding
-            ))
-            self.conn.commit()
-
+        embedding = np.array(role_info['embedding']).tolist()
+        with self.Session() as session:
+            session.execute(
+                text("""
+                    INSERT INTO role (role_id, role_name, role_description, embedding)
+                    VALUES (:role_id, :role_name, :role_description, :embedding)
+                """),
+                {
+                    "role_id": role_info['role_id'],
+                    "role_name": role_info['role_name'],
+                    "role_description": role_info['role_description'],
+                    "embedding": str(embedding)  # Convert to string for vector type
+                }
+            )
+            session.commit()
 
     def load_skill_json_to_db(self, skill_df):
         try:
@@ -79,7 +89,8 @@ class PGVectorInitializer:
             logging.error(f"InvalidArgument error: {e}")
 
     def load_role_json_to_db(self, role_df):
-        embeddings = self.embedding_model.get_embeddings([TextEmbeddingInput(text, self.task) for text in role_df['role_description']])
+        embeddings = self.embedding_model.get_embeddings(
+            [TextEmbeddingInput(text, self.task) for text in role_df['role_description']])
         role_df.loc[:, "embedding"] = [embedding.values for embedding in embeddings]
         for role_info in role_df.to_dict(orient="records"):
             self.insert_role_record(role_info)
@@ -88,19 +99,25 @@ class PGVectorInitializer:
         self.initialize_vectordb()
         skill_list = load_json_from_gcs(self.gcs_skill_list_key)
         role_list = load_json_from_gcs(self.gcs_role_list_key)
+
         if skill_list is not None:
             skill_df = pd.DataFrame(skill_list)
             chunk_size = 20
             for start in tqdm(range(0, len(skill_df), chunk_size)):
                 chunk = skill_df.iloc[start:start + chunk_size]
                 self.load_skill_json_to_db(chunk)
+
         if role_list is not None:
             role_df = pd.DataFrame(role_list)
             chunk_size = 10
             for start in tqdm(range(0, len(role_df), chunk_size)):
                 chunk = role_df.iloc[start:start + chunk_size]
                 self.load_role_json_to_db(chunk)
-        self.conn.close()
+
+    def __del__(self):
+        """Cleanup method to ensure engine is disposed"""
+        self.engine.dispose()
+
 
 if __name__ == "__main__":
     initializer = PGVectorInitializer(
