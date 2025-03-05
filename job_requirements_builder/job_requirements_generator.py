@@ -1,24 +1,28 @@
 import json
 import os
-import psycopg2
 import numpy as np
-
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
 from vertexai.language_models import TextEmbeddingInput, TextEmbeddingModel
 from job_requirements_builder.utils import load_json_from_gcs
 from job_requirements_builder.payload_models.job_payload import JobPayload
 from langchain_google_vertexai import ChatVertexAI
 
+
 class JobRequirementsBuilder:
     def __init__(self, dbname, user, password, port, host):
         self.embedding_model = TextEmbeddingModel.from_pretrained("text-embedding-005")
         self.task = "RETRIEVAL_DOCUMENT"
-        self.conn = psycopg2.connect(
-            dbname=dbname,
-            user=user,
-            password=password,
-            port=port,
-            host=host
+
+        self.engine = create_engine(
+            f"postgresql://{user}:{password}@{host}:{port}/{dbname}",
+            pool_size=20,
+            max_overflow=0,
+            pool_recycle=200,
+            pool_pre_ping=True
         )
+        self.Session = sessionmaker(bind=self.engine)
+
         self.all_client_jd_templates, self.all_client_skills = self.load_client_info()
         self.load_prompt()
 
@@ -34,35 +38,41 @@ class JobRequirementsBuilder:
         return client_jd_templates, client_skills
 
     def search_similar_skills(self, query_embedding, top_k=15):
-        with self.conn.cursor() as cur:
-            embedding = np.array(query_embedding).tolist()
-            cur.execute("""
-                SELECT skill_name, canonical_id
-                FROM skills
-                ORDER BY embedding <=> %s::vector
-                LIMIT %s;
-            """, (embedding, top_k))
-            results = cur.fetchall()
+        embedding = np.array(query_embedding).tolist()
+        with self.Session() as session:
+            result = session.execute(
+                text("""
+                    SELECT skill_name, canonical_id
+                    FROM skills
+                    ORDER BY embedding <=> CAST(:embedding AS vector)
+                    LIMIT :top_k
+                """),
+                {"embedding": str(embedding), "top_k": top_k}
+            )
+            results = result.fetchall()
         return results
 
     def search_similar_roles(self, query_embedding, top_k=5):
-        with self.conn.cursor() as cur:
-            embedding = np.array(query_embedding).tolist()
-            cur.execute("""
-                SELECT role_id, role_name
-                FROM role
-                ORDER BY embedding <=> %s::vector
-                LIMIT %s;
-            """, (embedding, top_k))
-            results = cur.fetchall()
+        embedding = np.array(query_embedding).tolist()
+        with self.Session() as session:
+            result = session.execute(
+                text("""
+                    SELECT role_id, role_name
+                    FROM role
+                    ORDER BY embedding <=> CAST(:embedding AS vector)
+                    LIMIT :top_k
+                """),
+                {"embedding": str(embedding), "top_k": top_k}
+            )
+            results = result.fetchall()
         return results
 
     def enrich_llm_prompt(self, question, role_results, skill_results, client_skills, client_template, client_name):
-
         prompt = self.prompt.format(
             question=question,
             company=client_name,
-            recommended_skills="\n".join([f"Skill Name: {skill[0]}, Canonical ID {skill[1]}" for skill in skill_results]),
+            recommended_skills="\n".join(
+                [f"Skill Name: {skill[0]}, Canonical ID {skill[1]}" for skill in skill_results]),
             recommended_roles="\n".join([f"Role: {role[1]}, Role ID: {role[0]}" for role in role_results]),
             job_description_template=client_template["template"],
             job_skill_frequency=client_skills
@@ -70,10 +80,12 @@ class JobRequirementsBuilder:
         return prompt
 
     def define_skill_importance(self, skill_results):
-        new_skills = [{'canonical_id': skill['canonical_id'], 'experience_id': skill['experience_id'],
-                       'required': skill['skill_importance'] > 3, 'name': skill['name']} for skill in skill_results
+        new_skills = [{'canonical_id': skill['canonical_id'],
+                       'experience_id': skill['experience_id'],
+                       'required': skill['skill_importance'] > 3,
+                       'name': skill['name']}
+                      for skill in skill_results
                       if skill['skill_importance'] > 1]
-
         return new_skills
 
     def create_job_post_information(self, question, client):
@@ -84,9 +96,11 @@ class JobRequirementsBuilder:
             client_template = self.all_client_jd_templates.get(client, {})
             client_skills = self.all_client_skills.get(client, {})
             client_name = client_skills.get("client_name", "")
-            client_skills = {role: values for role, values in client_skills.get("skill_roles",{}).items() if role in [r[1] for r in role_results[:5]]}
+            client_skills = {role: values for role, values in client_skills.get("skill_roles", {}).items()
+                             if role in [r[1] for r in role_results[:5]]}
 
-            prompt = self.enrich_llm_prompt(question, role_results, skill_results, client_skills, client_template, client_name)
+            prompt = self.enrich_llm_prompt(question, role_results, skill_results, client_skills, client_template,
+                                            client_name)
 
             llm = ChatVertexAI(model="gemini-1.5-flash", temperature=0)
             structured_llm = llm.with_structured_output(JobPayload)
@@ -99,9 +113,16 @@ class JobRequirementsBuilder:
             return {"status": 422, "message": f"Failed to generate job requirements data. Error: {e}"}, [], [], {}, ""
         return job_data, skill_results, role_results, client_skills, client_template
 
+
 if __name__ == "__main__":
     job_description = "I want a data scientist with some experience using LLMs, langchain, PyTorch, etc."
     client = "00aec858-5018-4d8e-a113-040aa27bb823"
-    generator = JobRequirementsBuilder(dbname="pgvectordb", user="myuser", password="mypassword", port=5483, host="localhost")
+    generator = JobRequirementsBuilder(
+        dbname="pgvectordb",
+        user="myuser",
+        password="mypassword",
+        port=5483,
+        host="localhost"
+    )
     job_data = generator.create_job_post_information(job_description, client)
     print(job_data)
