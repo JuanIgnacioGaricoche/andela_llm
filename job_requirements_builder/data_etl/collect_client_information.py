@@ -4,7 +4,6 @@ import logging
 
 import pandas as pd
 from sqlalchemy import create_engine, text
-
 from job_requirements_builder.settings import CLIENT_JOB_DESCRIPTION_PATH, CLIENT_SKILL_PATH
 from job_requirements_builder.utils import upload_to_gcp
 

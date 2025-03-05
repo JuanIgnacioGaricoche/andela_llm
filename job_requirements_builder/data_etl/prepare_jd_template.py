@@ -9,7 +9,6 @@ import google.genai.errors as genai_errors
 from job_requirements_builder.settings import CLIENT_JOB_DESCRIPTION_PATH, JOB_DESCRIPTION_TEMPLATES
 
 
-
 class JobDescriptionBuilder:
     def __init__(self, prompt_file, job_desc_file, output_file):
         self.base_dir = os.path.dirname(__file__)

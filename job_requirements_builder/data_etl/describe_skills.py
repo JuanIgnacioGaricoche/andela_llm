@@ -10,6 +10,7 @@ from google import genai
 from google.genai.types import HttpOptions
 from tqdm import tqdm
 import logging
+
 import google.genai.errors as genai_errors
 
 class SkillDescriber:
@@ -20,7 +21,7 @@ class SkillDescriber:
         self.DB_HOST = os.getenv("JOBS_DB_HOST")
         self.DB_PORT = os.getenv("JOBS_DB_PORT")
         self.DB_NAME = os.getenv("JOBS_DB_NAME")
-        self.additional_context = json.load(open(os.path.join(self.base_dir, 'additional_context.json'), "r"))
+        self.additional_context = json.load(open(os.path.join(self.base_dir, 'templates', 'skills_additional_context.json'), "r"))
         self.DB_URL = f"postgresql://{self.DB_USER}:{self.DB_PWD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
         self.engine = create_engine(self.DB_URL)
 

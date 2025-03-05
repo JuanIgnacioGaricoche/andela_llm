@@ -2,6 +2,7 @@ import json
 import pandas as pd
 from sqlalchemy import create_engine, text
 import os
+import logging
 
 from job_requirements_builder.settings import ROLES_LIST_PATH
 from job_requirements_builder.utils import upload_to_gcp, retry_with_backoff
@@ -9,7 +10,6 @@ from job_requirements_builder.utils import upload_to_gcp, retry_with_backoff
 from google import genai
 from google.genai.types import HttpOptions
 from tqdm import tqdm
-import logging
 import google.genai.errors as genai_errors
 
 class RoleDescriber:
