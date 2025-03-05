@@ -1,0 +1,51 @@
+[tool.poetry]
+name = "andela_llm"
+version = "0.0.1"
+description = "andela_llm"
+authors = ["Eduardo Heise <eduardo.heise@andela.com>", "Matheus Della <matheus.della@andela.com>"]
+packages = [{include = "job_requirements_builder"}]
+
+
+[tool.poetry.dependencies]
+python = ">=3.10,<=3.11.9"
+numpy = "^1.23.4"
+db-dtypes = "^1.1.1"
+psycopg2 = "^2.9.10"
+langchain-google-vertexai = "2.0.13"
+gensim = "^4.3.2"
+google-cloud-aiplatform = "^1.81.0"
+google-genai = "^1.2.0"
+
+[tool.isort]
+profile = "black"
+
+[tool.pytest.ini_options]
+addopts = """
+--cov-report term-missing \
+--cov src/mf -ra"""
+
+[tool.coverage.report]
+fail_under = 0
+show_missing = true
+exclude_lines = ["pragma: no cover", "raise NotImplementedError"]
+
+[tool.poetry.group.test.dependencies]
+pytest-cov = "^3.0.0"
+pytest-dotenv = "^0.5.2"
+pytest-mock = "^3.10.0"
+
+
+
+[tool.poetry.group.dev.dependencies]
+autopep8 = "^2.0.1"
+
+[tool.poetry.dev-dependencies]
+pytest = "^7"
+pytest-xdist = "^2.5"  # poetry run pytest -n 10
+
+[tool.poetry.scripts]
+start_app = 'mf.start_app:main'
+
+[build-system]
+requires = ["poetry-core>=1.0.0"]
+build-backend = "poetry.core.masonry.api"
