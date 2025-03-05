@@ -71,7 +71,10 @@ class JobDescriptionBuilder:
         local_path = os.path.join(self.base_dir, 'templates', 'job_description_templates.json')
         with open(local_path, "w", encoding="utf-8") as f:
             json.dump(jd_templates, f, indent=4, ensure_ascii=False)
-        upload_to_gcp(local_path, JOB_DESCRIPTION_TEMPLATES)
+        try:
+            upload_to_gcp(local_path, JOB_DESCRIPTION_TEMPLATES)
+        except Exception as e:
+            logging.error(f"Error saving job description templates: {e}")
         logging.info("Job description templates JSON file created successfully!")
 
 if __name__ == "__main__":
