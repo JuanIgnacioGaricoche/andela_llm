@@ -96,6 +96,7 @@ class PGVectorInitializer:
             self.insert_role_record(role_info)
 
     def run(self):
+        logging.info('Initializing Vector Database')
         self.initialize_vectordb()
         skill_list = load_json_from_gcs(self.gcs_skill_list_key)
         role_list = load_json_from_gcs(self.gcs_role_list_key)
@@ -113,6 +114,7 @@ class PGVectorInitializer:
             for start in tqdm(range(0, len(role_df), chunk_size)):
                 chunk = role_df.iloc[start:start + chunk_size]
                 self.load_role_json_to_db(chunk)
+        logging.info('Vector Database initialized successfully!')
 
     def __del__(self):
         """Cleanup method to ensure engine is disposed"""

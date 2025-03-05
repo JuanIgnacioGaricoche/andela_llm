@@ -9,7 +9,7 @@ from job_requirements_builder.utils import upload_to_gcp, retry_with_backoff
 from google import genai
 from google.genai.types import HttpOptions
 from tqdm import tqdm
-import time
+import logging
 import google.genai.errors as genai_errors
 
 class SkillDescriber:
@@ -52,20 +52,24 @@ class SkillDescriber:
         return response.text
 
     def run(self):
-        skill_df = self.load_skill_list()
-        skill_list_path = os.path.join(self.base_dir, 'templates', 'skill_list.json')
-        skill_list = json.load(open(skill_list_path, "r")) if os.path.exists(skill_list_path) else []
-        for skill_id, skill_name, skill_canonical_id in tqdm(skill_df.to_numpy(), desc="Processing skills"):
-            if skill_name in [skill["skill_name"] for skill in skill_list]:
-                continue
-            skill_description = self.build_skill_description(skill_name)
-            skill_list.append(
-                {"skill_name": skill_name, "canonical_id": skill_canonical_id, "skill_description": skill_description,
-                 "skill_id": skill_id})
-            with open(skill_list_path, "w") as json_file:
-                json.dump(skill_list, json_file, indent=4)
-        upload_to_gcp(skill_list_path, SKILLS_LIST_PATH)
-        print("Skill list JSON file created successfully!")
+        logging.info('Processing skills')
+        try:
+            skill_df = self.load_skill_list()
+            skill_list_path = os.path.join(self.base_dir, 'templates', 'skill_list.json')
+            skill_list = json.load(open(skill_list_path, "r")) if os.path.exists(skill_list_path) else []
+            for skill_id, skill_name, skill_canonical_id in tqdm(skill_df.to_numpy(), desc="Processing skills"):
+                if skill_name in [skill["skill_name"] for skill in skill_list]:
+                    continue
+                skill_description = self.build_skill_description(skill_name)
+                skill_list.append(
+                    {"skill_name": skill_name, "canonical_id": skill_canonical_id, "skill_description": skill_description,
+                     "skill_id": skill_id})
+                with open(skill_list_path, "w") as json_file:
+                    json.dump(skill_list, json_file, indent=4)
+            upload_to_gcp(skill_list_path, SKILLS_LIST_PATH)
+            logging.info("Skill list JSON file created successfully!")
+        except Exception as e:
+            logging.error('Error processing skills')
         
 if __name__ == "__main__":
     describer = SkillDescriber()

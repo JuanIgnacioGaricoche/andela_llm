@@ -1,5 +1,6 @@
 import json
 import os
+import logging
 from job_requirements_builder.utils import retry_with_backoff
 from google import genai
 from job_requirements_builder.utils import upload_to_gcp, load_json_from_gcs
@@ -50,7 +51,11 @@ class JobDescriptionBuilder:
         return response.text
 
     def load_job_descriptions(self):
-        return load_json_from_gcs(self.job_desc_file)
+        try:
+            return load_json_from_gcs(self.job_desc_file)
+        except Exception as e:
+            logging.error(f"Error loading job descriptions: {e}")
+            raise e
 
     def generate_templates(self):
         job_data = self.load_job_descriptions()
@@ -63,11 +68,12 @@ class JobDescriptionBuilder:
         self.save_templates(jd_templates)
 
     def save_templates(self, jd_templates):
+        logging.info('Saving templates to GCS')
         local_path = os.path.join(self.base_dir, 'templates', 'job_description_templates.json')
         with open(local_path, "w", encoding="utf-8") as f:
             json.dump(jd_templates, f, indent=4, ensure_ascii=False)
         upload_to_gcp(local_path, JOB_DESCRIPTION_TEMPLATES)
-
+        logging.info("Job description templates JSON file created successfully!")
 
 if __name__ == "__main__":
     builder = JobDescriptionBuilder(
