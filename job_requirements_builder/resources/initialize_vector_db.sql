@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS skills (
     skill_description TEXT NOT NULL,
     embedding VECTOR(768)
 );
-
+TRUNCATE skills;
 
 CREATE TABLE IF NOT EXISTS role (
     role_id UUID PRIMARY KEY,
@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS role (
     embedding VECTOR(768)
 );
 
+TRUNCATE role;
 
 DELETE FROM skills;
 DELETE FROM role;
