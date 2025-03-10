@@ -1,6 +1,7 @@
 import os
 import json
 import logging
+import re
 
 import pandas as pd
 from sqlalchemy import create_engine, text
@@ -26,6 +27,15 @@ class ClientInformationCollector:
                                     pool_pre_ping=True,
                                     )
 
+
+    def clean_html_tags_and_links(self, text):
+        # Remove HTML tags
+        clean_text = re.sub(r'<[^>]+>', '', text)
+        # Remove URLs (http/https links)
+        clean_text = re.sub(r'https?://\S+', '', clean_text)
+        # Remove markdown-style links [text](url)
+        clean_text = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', clean_text)
+        return clean_text
 
     def build_skill_per_client(self):
         # Read SQL query from file
@@ -84,7 +94,7 @@ class ClientInformationCollector:
             job_description_by_client = df.groupby('client_id').apply(
                 lambda x: {
                     "client_name": x['client_name'].iloc[0],
-                    "descriptions": x['description'].tolist()
+                    "descriptions": [self.clean_html_tags_and_links(desc) for desc in x['description'].tolist()]
                 }
             ).to_dict()
 
