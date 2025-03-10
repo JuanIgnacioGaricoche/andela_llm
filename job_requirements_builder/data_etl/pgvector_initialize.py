@@ -7,7 +7,7 @@ from google.api_core.exceptions import InvalidArgument
 import logging
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
-from job_requirements_builder.settings import BUCKET_NAME, SKILLS_LIST_PATH, ROLES_LIST_PATH
+from job_requirements_builder.settings import SKILLS_LIST_PATH, ROLES_LIST_PATH
 from job_requirements_builder.utils import load_json_from_gcs
 
 
@@ -22,11 +22,11 @@ class PGVectorInitializer:
         # Create SQLAlchemy engine
         self.engine = create_engine(
             f"postgresql://"
-            f"{os.environ.get('PG_DB_USER', 'myuser')}:"
-            f"{os.environ.get('PG_DB_PWD', 'mypassword')}@"
-            f"{os.environ.get('PG_DB_HOST', 'localhost')}:"
-            f"{os.environ.get('PG_DB_PORT', 5483)}/"
-            f"{os.environ.get('PG_DB_NAME', 'pgvectordb')}",
+            f"{os.environ.get('JOB_REQ_BUILDER_DATABASE_USER', 'myuser')}:"
+            f"{os.environ.get('JOB_REQ_BUILDER_DATABASE_PWD', 'mypassword')}@"
+            f"{os.environ.get('JOB_REQ_BUILDER_DATABASE_HOST', 'localhost')}:"
+            f"{os.environ.get('JOB_REQ_BUILDER_DATABASE_PORT', 5483)}/"
+            f"{os.environ.get('JOB_REQ_BUILDER_DATABASE_NAME', 'pgvectordb')}",
             pool_size=20,
             max_overflow=0,
             pool_recycle=200,

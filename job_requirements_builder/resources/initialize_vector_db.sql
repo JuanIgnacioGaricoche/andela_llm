@@ -8,8 +8,6 @@ CREATE TABLE IF NOT EXISTS skills (
     embedding VECTOR(768)
 );
 
-TRUNCATE skills;
-TRUNCATE role;
 
 CREATE TABLE IF NOT EXISTS role (
     role_id UUID PRIMARY KEY,
