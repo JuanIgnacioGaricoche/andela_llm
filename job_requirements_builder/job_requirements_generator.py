@@ -74,7 +74,7 @@ class JobRequirementsBuilder:
             recommended_skills="\n".join(
                 [f"Skill Name: {skill[0]}, Canonical ID {skill[1]}" for skill in skill_results]),
             recommended_roles="\n".join([f"Role: {role[1]}, Role ID: {role[0]}" for role in role_results]),
-            job_description_template=client_template["template"],
+            job_description_template=client_template.get("template",""),
             job_skill_frequency=client_skills
         )
         return prompt
