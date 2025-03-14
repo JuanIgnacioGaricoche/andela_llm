@@ -25,6 +25,14 @@ class JobRequirementsBuilder:
 
         self.all_client_jd_templates, self.all_client_skills = self.load_client_info()
         self.load_prompt()
+        self.load_tech_abbreviations()
+
+    def load_tech_abbreviations(self):
+        base_dir = os.path.dirname(__file__)
+        tech_abbreviations_path = os.path.join(base_dir, 'data_etl', 'templates', 'tech_abbreviations.json')
+        with open(tech_abbreviations_path, 'r') as file:
+            self.tech_abbreviations = json.load(file)
+
 
     def load_prompt(self):
         base_dir = os.path.dirname(__file__)
@@ -88,8 +96,14 @@ class JobRequirementsBuilder:
                       if skill['skill_importance'] > 1]
         return new_skills
 
+    def preprocess_tech_abbreviations(self, question):
+        for abbreviation, full_form in self.tech_abbreviations.items():
+            question = question.replace(abbreviation, full_form)
+        return question
+
     def create_job_post_information(self, question, client):
         try:
+            question = self.preprocess_tech_abbreviations(question)
             query_embedding = self.embedding_model.get_embeddings([TextEmbeddingInput(question, self.task)])[0].values
             skill_results = self.search_similar_skills(query_embedding)
             role_results = self.search_similar_roles(query_embedding)
@@ -115,7 +129,7 @@ class JobRequirementsBuilder:
 
 
 if __name__ == "__main__":
-    job_description = "I want a data scientist with some experience using LLMs, langchain, PyTorch, etc."
+    job_description = "I want a ror developer."
     client = "00aec858-5018-4d8e-a113-040aa27bb823"
     generator = JobRequirementsBuilder(
         dbname="pgvectordb",
