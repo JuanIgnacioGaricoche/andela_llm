@@ -70,7 +70,7 @@ class JobDescriptionBuilder:
         Generate job description templates based on client job descriptions
 
         Args:
-            job_data (dict): Dictionary of job data if provided
+            previous_job_data (dict): Dictionary of job data if provided
             incremental (bool): If True, only update templates for clients with new job descriptions
         """
         if previous_job_data is None:
