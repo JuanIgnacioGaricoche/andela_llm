@@ -23,7 +23,6 @@ class RoleDescriber:
         self.DB_PORT = os.getenv("JOBS_DB_PORT")
         self.DB_NAME = os.getenv("JOBS_DB_NAME")
         self.DB_URL = f"postgresql://{self.DB_USER}:{self.DB_PWD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
-        print(self.DB_URL)
         try:
             self.engine = create_engine(
                 self.DB_URL,
@@ -95,7 +94,7 @@ class RoleDescriber:
         except Exception as e:
             logging.error("Error processing roles")
             raise e
-        print("Role list JSON file created successfully!")
+        logging.info("Role list JSON file created successfully!")
 
 
 if __name__ == "__main__":
