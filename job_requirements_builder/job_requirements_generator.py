@@ -90,10 +90,10 @@ class JobRequirementsBuilder:
     def define_skill_importance(self, skill_results):
         new_skills = [{'canonical_id': skill['canonical_id'],
                        'experience_id': skill['experience_id'],
-                       'required': skill['skill_importance'] > 3,
+                       'required': skill['skill_importance'] >= 3,
                        'name': skill['name']}
                       for skill in skill_results
-                      if skill['skill_importance'] > 1]
+                      if skill['skill_importance'] > 0]
         return new_skills
 
     def preprocess_tech_abbreviations(self, question):

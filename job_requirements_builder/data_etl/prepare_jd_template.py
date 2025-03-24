@@ -65,20 +65,22 @@ class JobDescriptionBuilder:
             logging.error(f"Error loading job descriptions: {e}")
             raise e
 
-    def generate_templates(self, job_data=None, full_load=False):
+    def generate_templates(self, job_data=None, incremental=True):
         """
         Generate job description templates based on client job descriptions
 
         Args:
             job_data (dict): Dictionary of job data if provided
-            full_load (bool): If false, only update templates for clients with changed descriptions
+            incremental (bool): If True, only update templates for clients with changed descriptions
         """
+        from difflib import SequenceMatcher
+
         if job_data is None:
             job_data = self.load_job_descriptions()
 
-        # Load existing templates if doing incremental update
+        # Load existing templates and previous descriptions
         existing_templates = {}
-        if not full_load:
+        if incremental:
             try:
                 existing_templates = load_json_from_gcs(self.output_file) or {}
                 logging.info(
@@ -89,54 +91,70 @@ class JobDescriptionBuilder:
                     f"Could not load existing templates: {e}. Will create new ones for all clients."
                 )
 
-        jd_templates = existing_templates.copy() if full_load else {}
+        # Load previous job descriptions for comparison
+        previous_job_data = getattr(self, "_previous_job_data", {})
 
-        # Track which clients were processed
+        jd_templates = existing_templates.copy() if incremental else {}
         processed_clients = []
 
+        # Configurable similarity threshold - adjust as needed
+        SIMILARITY_THRESHOLD = 0.9
+
         for client in job_data.keys():
-            # Check if we should update this client's template
             should_update = True
+            client_name = job_data[client]["client_name"]
 
-            if not full_load and client in existing_templates:
-                # Calculate a hash of the current descriptions to detect changes
-                current_desc_text = f"\n{'-' * 60}\n".join(
-                    job_data[client]["descriptions"]
+            # Create text representation of current job descriptions
+            current_desc_text = "\n{}\n".join(
+                job_data[client]["descriptions"]
+            ).format("-" * 60)
+
+            if incremental and client in previous_job_data:
+                # Get previous descriptions for this client
+                prev_descriptions = previous_job_data.get(client, {}).get(
+                    "descriptions", []
                 )
-                current_hash = hash(current_desc_text)
 
-                # If we have a stored hash for comparison
-                if (
-                    hasattr(self, "_desc_hashes")
-                    and client in self._desc_hashes
-                ):
-                    # Only update if the hash has changed significantly
-                    if self._desc_hashes[client] == current_hash:
+                if prev_descriptions:
+                    # Create text representation of previous job descriptions
+                    prev_desc_text = "\n{}\n".join(prev_descriptions).format(
+                        "-" * 60
+                    )
+
+                    # Calculate similarity between previous and current descriptions
+                    similarity = SequenceMatcher(
+                        None, prev_desc_text, current_desc_text
+                    ).ratio()
+                    logging.info(
+                        f"Client {client_name} - similarity with previous descriptions: {similarity:.4f}"
+                    )
+
+                    if similarity >= SIMILARITY_THRESHOLD:
                         logging.info(
-                            f"Skipping {job_data[client]['client_name']} - no significant changes detected"
+                            f"Skipping {client_name} - no significant changes detected (similarity: {similarity:.4f})"
                         )
                         should_update = False
-
-                # Store the current hash for future comparisons
-                if not hasattr(self, "_desc_hashes"):
-                    self._desc_hashes = {}
-                self._desc_hashes[client] = current_hash
+                else:
+                    logging.info(
+                        f"No previous descriptions found for {client_name}, will generate template"
+                    )
 
             if should_update:
-                logging.info(
-                    f"Generating template for {job_data[client]['client_name']}..."
-                )
+                logging.info(f"Generating template for {client_name}...")
                 generic_template = self.invoke_chain(
-                    f"\n{'-' * 60}\n".join(job_data[client]["descriptions"]),
-                    job_data[client]["client_name"],
+                    current_desc_text,
+                    client_name,
                 )
 
                 jd_templates[client] = {
                     "template": generic_template,
-                    "client_name": job_data[client]["client_name"],
+                    "client_name": client_name,
                     "updated_at": datetime.now().isoformat(),
                 }
-                processed_clients.append(client)
+                processed_clients.append(client_name)
+
+        # Store current job data for future comparison
+        self._previous_job_data = job_data
 
         if processed_clients:
             logging.info(
