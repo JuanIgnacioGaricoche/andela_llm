@@ -13,6 +13,7 @@ import logging
 
 import google.genai.errors as genai_errors
 
+
 class SkillDescriber:
     def __init__(self):
         self.base_dir = os.path.dirname(__file__)
@@ -21,7 +22,8 @@ class SkillDescriber:
         self.DB_HOST = os.getenv("JOBS_DB_HOST")
         self.DB_PORT = os.getenv("JOBS_DB_PORT")
         self.DB_NAME = os.getenv("JOBS_DB_NAME")
-        self.additional_context = json.load(open(os.path.join(self.base_dir, 'templates', 'skills_additional_context.json'), "r"))
+        self.additional_context = json.load(
+            open(os.path.join(self.base_dir, 'templates', 'skills_additional_context.json'), "r"))
         self.DB_URL = f"postgresql://{self.DB_USER}:{self.DB_PWD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
         self.engine = create_engine(self.DB_URL)
 
@@ -67,7 +69,8 @@ class SkillDescriber:
                     continue
                 skill_description = self.build_skill_description(skill_name)
                 skill_list.append(
-                    {"skill_name": skill_name, "canonical_id": skill_canonical_id, "skill_description": skill_description,
+                    {"skill_name": skill_name, "canonical_id": skill_canonical_id,
+                     "skill_description": skill_description,
                      "skill_id": skill_id})
                 with open(skill_list_path, "w") as json_file:
                     json.dump(skill_list, json_file, indent=4)
@@ -75,7 +78,8 @@ class SkillDescriber:
             logging.info("Skill list JSON file created successfully!")
         except Exception as e:
             logging.error('Error processing skills')
-        
+
+
 if __name__ == "__main__":
     describer = SkillDescriber()
     describer.run()
