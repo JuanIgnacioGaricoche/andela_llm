@@ -13,7 +13,6 @@ import logging
 
 import google.genai.errors as genai_errors
 
-
 class SkillDescriber:
     def __init__(self):
         self.base_dir = os.path.dirname(__file__)
@@ -51,7 +50,7 @@ class SkillDescriber:
         {context}
         """
         response = llm.models.generate_content(
-            model="gemini-1.5-flash",
+            model="gemini-2.0-flash",
             contents=[
                 prompt
             ]
