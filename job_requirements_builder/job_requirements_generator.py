@@ -1,183 +1,142 @@
 import json
 import os
-import logging
-from job_requirements_builder.utils import retry_with_backoff
-from google import genai
-from job_requirements_builder.utils import upload_to_gcp, load_json_from_gcs
-from google.genai.types import HttpOptions
-import google.genai.errors as genai_errors
-from job_requirements_builder.settings import (
-    CLIENT_JOB_DESCRIPTION_PATH,
-    JOB_DESCRIPTION_TEMPLATES,
-)
-from datetime import datetime
+import numpy as np
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
+from vertexai.language_models import TextEmbeddingInput, TextEmbeddingModel
+from job_requirements_builder.utils import load_json_from_gcs
+from job_requirements_builder.payload_models.job_payload import JobPayload
+from langchain_google_vertexai import ChatVertexAI
 
 
 class JobRequirementsBuilder:
-    def __init__(self, job_desc_file, output_file):
-        self.base_dir = os.path.dirname(__file__)
-        self.job_desc_file = job_desc_file
-        self.output_file = output_file
-        self.llm = genai.Client(http_options=HttpOptions(api_version="v1"))
-        self.prompt = self.load_prompt()
+    def __init__(self, dbname, user, password, port, host):
+        self.embedding_model = TextEmbeddingModel.from_pretrained("text-embedding-005")
+        self.task = "RETRIEVAL_DOCUMENT"
+
+        self.engine = create_engine(
+            f"postgresql://{user}:{password}@{host}:{port}/{dbname}",
+            pool_size=20,
+            max_overflow=0,
+            pool_recycle=200,
+            pool_pre_ping=True
+        )
+        self.Session = sessionmaker(bind=self.engine)
+
+        self.all_client_jd_templates, self.all_client_skills = self.load_client_info()
+        self.load_prompt()
+        self.load_tech_abbreviations()
+
+    def load_tech_abbreviations(self):
+        base_dir = os.path.dirname(__file__)
+        tech_abbreviations_path = os.path.join(base_dir, 'data_etl', 'templates', 'tech_abbreviations.json')
+        with open(tech_abbreviations_path, 'r') as file:
+            self.tech_abbreviations = json.load(file)
+
 
     def load_prompt(self):
-        prompt_path = os.path.join(
-            self.base_dir, "templates", "jd_template_prompt.txt"
-        )
-        with open(prompt_path, "r") as file:
-            return file.read()
+        base_dir = os.path.dirname(__file__)
+        prompt_path = os.path.join(base_dir, 'data_etl', 'templates', 'job_builder_prompt.txt')
+        with open(prompt_path, 'r') as file:
+            self.prompt = file.read()
 
-    @retry_with_backoff(max_retries=5, exceptions=(genai_errors.ServerError,))
-    def invoke_chain(self, inputs, company):
-        response = self.llm.models.generate_content(
-            model="gemini-1.5-pro",
-            contents=[
-                self.prompt.format(company=company),
-                inputs,
-            ],
-        )
-        return response.text
+    def load_client_info(self):
+        client_jd_templates = load_json_from_gcs('job_requirements_builder/templates/job_description_templates.json')
+        client_skills = load_json_from_gcs('job_requirements_builder/client_skills.json')
+        return client_jd_templates, client_skills
 
-    @retry_with_backoff(max_retries=5, exceptions=(genai_errors.ServerError,))
-    def build_skill_description(self, skill_name):
-        llm = genai.Client(http_options=HttpOptions(api_version="v1"))
-        context = (
-            f"Additional Context: {self.additional_context.get(skill_name, '')}"
-            if skill_name in self.additional_context
-            else ""
-        )
-        prompt = f"""
-        You are a experienced talent acquisition specialist who has a lot of tacit knowledge about skills. Write a description of the following skills that includes who uses it, what it is used for, and why it is important.
-
-        The skill that you must describe is: {skill_name}.
-        {context}
-        """
-        response = llm.models.generate_content(
-            model="gemini-1.5-flash", contents=[prompt]
-        )
-        return response.text
-
-    def load_job_descriptions(self):
-        try:
-            return load_json_from_gcs(self.job_desc_file)
-        except Exception as e:
-            logging.error(f"Error loading job descriptions: {e}")
-            raise e
-
-    def generate_templates(self, previous_job_data=None, incremental=True):
-        """
-        Generate job description templates based on client job descriptions
-
-        Args:
-            previous_job_data (dict): Dictionary of job data if provided
-            incremental (bool): If True, only update templates for clients with new job descriptions
-        """
-        if previous_job_data is None:
-            job_data = self.load_job_descriptions()
-        else:
-            job_data = previous_job_data
-
-        # Load existing templates
-        existing_templates = {}
-        if incremental:
-            try:
-                existing_templates = load_json_from_gcs(self.output_file) or {}
-                logging.info(
-                    f"Loaded {len(existing_templates)} existing templates for incremental update"
-                )
-            except Exception as e:
-                logging.warning(
-                    f"Could not load existing templates: {e}. Will create new ones for all clients."
-                )
-
-        jd_templates = existing_templates.copy() if incremental else {}
-        processed_clients = []
-
-        for client in job_data.keys():
-            should_update = True
-            client_name = job_data[client]["client_name"]
-
-            # Get current and previous job descriptions
-            current_descriptions = set(job_data[client]["descriptions"])
-
-            if incremental and client in previous_job_data:
-                # Get previous descriptions for this client
-                prev_descriptions = set(
-                    previous_job_data.get(client, {}).get("descriptions", [])
-                )
-
-                if prev_descriptions:
-                    # Check if there are any new descriptions
-                    new_descriptions = current_descriptions - prev_descriptions
-
-                    if not new_descriptions:
-                        logging.info(
-                            f"Skipping {client_name} - no new job descriptions detected"
-                        )
-                        should_update = False
-                    else:
-                        logging.info(
-                            f"Found {len(new_descriptions)} new job descriptions for {client_name}"
-                        )
-                else:
-                    logging.info(
-                        f"No previous descriptions found for {client_name}, will generate template"
-                    )
-
-            if should_update:
-                logging.info(f"Generating template for {client_name}...")
-
-                # Create text representation of current job descriptions
-                separator = f"\n{'-' * 60}\n"
-                current_desc_text = separator.join(
-                    job_data[client]["descriptions"]
-                )
-
-                generic_template = self.invoke_chain(
-                    current_desc_text,
-                    client_name,
-                )
-
-                jd_templates[client] = {
-                    "template": generic_template,
-                    "client_name": client_name,
-                    "updated_at": datetime.now().isoformat(),
-                }
-                processed_clients.append(client_name)
-
-        # Store current job data for future comparison
-        self._previous_job_data = job_data
-
-        if processed_clients:
-            logging.info(
-                f"Updated templates for {len(processed_clients)} clients: {', '.join(processed_clients)}"
+    def search_similar_skills(self, query_embedding, top_k=15):
+        embedding = np.array(query_embedding).tolist()
+        with self.Session() as session:
+            result = session.execute(
+                text("""
+                    SELECT skill_name, canonical_id
+                    FROM skills
+                    ORDER BY embedding <=> CAST(:embedding AS vector)
+                    LIMIT :top_k
+                """),
+                {"embedding": str(embedding), "top_k": top_k}
             )
-            self.save_templates(jd_templates)
-        else:
-            logging.info("No templates needed updates")
+            results = result.fetchall()
+        return results
 
-        return jd_templates
+    def search_similar_roles(self, query_embedding, top_k=5):
+        embedding = np.array(query_embedding).tolist()
+        with self.Session() as session:
+            result = session.execute(
+                text("""
+                    SELECT role_id, role_name
+                    FROM role
+                    ORDER BY embedding <=> CAST(:embedding AS vector)
+                    LIMIT :top_k
+                """),
+                {"embedding": str(embedding), "top_k": top_k}
+            )
+            results = result.fetchall()
+        return results
 
-    def save_templates(self, jd_templates):
-        logging.info("Saving templates to GCS")
-        local_path = os.path.join(
-            self.base_dir, "templates", "job_description_templates.json"
+    def enrich_llm_prompt(self, question, role_results, skill_results, client_skills, client_template, client_name):
+        prompt = self.prompt.format(
+            question=question,
+            company=client_name,
+            recommended_skills="\n".join(
+                [f"Skill Name: {skill[0]}, Canonical ID {skill[1]}" for skill in skill_results]),
+            recommended_roles="\n".join([f"Role: {role[1]}, Role ID: {role[0]}" for role in role_results]),
+            job_description_template=client_template.get("template",""),
+            job_skill_frequency=client_skills
         )
-        with open(local_path, "w", encoding="utf-8") as f:
-            json.dump(jd_templates, f, indent=4, ensure_ascii=False)
+        return prompt
+
+    def define_skill_importance(self, skill_results):
+        new_skills = [{'canonical_id': skill['canonical_id'],
+                       'experience_id': skill['experience_id'],
+                       'required': skill['skill_importance'] > 3,
+                       'name': skill['name']}
+                      for skill in skill_results
+                      if skill['skill_importance'] > 1]
+        return new_skills
+
+    def preprocess_tech_abbreviations(self, question):
+        for abbreviation, full_form in self.tech_abbreviations.items():
+            question = question.replace(abbreviation, full_form)
+        return question
+
+    def create_job_post_information(self, question, client):
         try:
-            upload_to_gcp(local_path, JOB_DESCRIPTION_TEMPLATES)
+            question = self.preprocess_tech_abbreviations(question)
+            query_embedding = self.embedding_model.get_embeddings([TextEmbeddingInput(question, self.task)])[0].values
+            skill_results = self.search_similar_skills(query_embedding)
+            role_results = self.search_similar_roles(query_embedding)
+            client_template = self.all_client_jd_templates.get(client, {})
+            client_skills = self.all_client_skills.get(client, {})
+            client_name = client_skills.get("client_name", "")
+            client_skills = {role: values for role, values in client_skills.get("skill_roles", {}).items()
+                             if role in [r[1] for r in role_results[:5]]}
+
+            prompt = self.enrich_llm_prompt(question, role_results, skill_results, client_skills, client_template,
+                                            client_name)
+
+            llm = ChatVertexAI(model="gemini-1.5-flash", temperature=0, do_sample=False, max_tokens=8192)
+            structured_llm = llm.with_structured_output(JobPayload)
+            job_data = structured_llm.invoke(prompt)
+            if job_data is None:
+                return {"status": 422, "message": "Failed to retrieve data from VertexAI."}, [], [], {}, ""
+            job_data = job_data.model_dump()
+            job_data['skills'] = self.define_skill_importance(job_data['skills'])
         except Exception as e:
-            logging.error(f"Error saving job description templates: {e}")
-        logging.info(
-            "Job description templates JSON file created successfully!"
-        )
+            return {"status": 422, "message": f"Failed to generate job requirements data. Error: {e}"}, [], [], {}, ""
+        return job_data, skill_results, role_results, client_skills, client_template
 
 
 if __name__ == "__main__":
-    builder = JobRequirementsBuilder(
-        job_desc_file=CLIENT_JOB_DESCRIPTION_PATH,
-        output_file=JOB_DESCRIPTION_TEMPLATES,
+    job_description = "I want a ror developer."
+    client = "00aec858-5018-4d8e-a113-040aa27bb823"
+    generator = JobRequirementsBuilder(
+        dbname="pgvectordb",
+        user="myuser",
+        password="mypassword",
+        port=5483,
+        host="localhost"
     )
-    builder.generate_templates()
+    job_data = generator.create_job_post_information(job_description, client)
+    print(job_data)
