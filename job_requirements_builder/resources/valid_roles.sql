@@ -1,3 +1,1 @@
-select role_id, name as role_name
-from role
-where deleted_at is null;
+SELECT role_id, name FROM "role" WHERE deleted_at IS NULL AND is_job_role = false ORDER BY name
