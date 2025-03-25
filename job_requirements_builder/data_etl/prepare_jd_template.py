@@ -71,16 +71,14 @@ class JobDescriptionBuilder:
 
         Args:
             job_data (dict): Dictionary of job data if provided
-            incremental (bool): If True, only update templates for clients with changed descriptions
+            incremental (bool): If True, only update templates for clients with new job descriptions
         """
-        from difflib import SequenceMatcher
-
         if previous_job_data is None:
             job_data = self.load_job_descriptions()
         else:
             job_data = previous_job_data
 
-        # Load existing templates and previous descriptions
+        # Load existing templates
         existing_templates = {}
         if incremental:
             try:
@@ -96,43 +94,32 @@ class JobDescriptionBuilder:
         jd_templates = existing_templates.copy() if incremental else {}
         processed_clients = []
 
-        # Configurable similarity threshold - adjust as needed
-        SIMILARITY_THRESHOLD = 0.9
-
         for client in job_data.keys():
             should_update = True
             client_name = job_data[client]["client_name"]
 
-            # Create text representation of current job descriptions
-            current_desc_text = "\n{}\n".join(
-                job_data[client]["descriptions"]
-            ).format("-" * 60)
+            # Get current and previous job descriptions
+            current_descriptions = set(job_data[client]["descriptions"])
 
             if incremental and client in previous_job_data:
                 # Get previous descriptions for this client
-                prev_descriptions = previous_job_data.get(client, {}).get(
-                    "descriptions", []
+                prev_descriptions = set(
+                    previous_job_data.get(client, {}).get("descriptions", [])
                 )
 
                 if prev_descriptions:
-                    # Create text representation of previous job descriptions
-                    prev_desc_text = "\n{}\n".join(prev_descriptions).format(
-                        "-" * 60
-                    )
+                    # Check if there are any new descriptions
+                    new_descriptions = current_descriptions - prev_descriptions
 
-                    # Calculate similarity between previous and current descriptions
-                    similarity = SequenceMatcher(
-                        None, prev_desc_text, current_desc_text
-                    ).ratio()
-                    logging.info(
-                        f"Client {client_name} - similarity with previous descriptions: {similarity:.4f}"
-                    )
-
-                    if similarity >= SIMILARITY_THRESHOLD:
+                    if not new_descriptions:
                         logging.info(
-                            f"Skipping {client_name} - no significant changes detected (similarity: {similarity:.4f})"
+                            f"Skipping {client_name} - no new job descriptions detected"
                         )
                         should_update = False
+                    else:
+                        logging.info(
+                            f"Found {len(new_descriptions)} new job descriptions for {client_name}"
+                        )
                 else:
                     logging.info(
                         f"No previous descriptions found for {client_name}, will generate template"
@@ -140,6 +127,13 @@ class JobDescriptionBuilder:
 
             if should_update:
                 logging.info(f"Generating template for {client_name}...")
+
+                # Create text representation of current job descriptions
+                separator = f"\n{'-' * 60}\n"
+                current_desc_text = separator.join(
+                    job_data[client]["descriptions"]
+                )
+
                 generic_template = self.invoke_chain(
                     current_desc_text,
                     client_name,
