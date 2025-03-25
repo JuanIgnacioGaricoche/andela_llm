@@ -13,7 +13,7 @@ from job_requirements_builder.settings import (
 from datetime import datetime
 
 
-class JobDescriptionBuilder:
+class JobRequirementsBuilder:
     def __init__(self, job_desc_file, output_file):
         self.base_dir = os.path.dirname(__file__)
         self.job_desc_file = job_desc_file
@@ -176,7 +176,7 @@ class JobDescriptionBuilder:
 
 
 if __name__ == "__main__":
-    builder = JobDescriptionBuilder(
+    builder = JobRequirementsBuilder(
         job_desc_file=CLIENT_JOB_DESCRIPTION_PATH,
         output_file=JOB_DESCRIPTION_TEMPLATES,
     )
