@@ -65,7 +65,7 @@ class JobDescriptionBuilder:
             logging.error(f"Error loading job descriptions: {e}")
             raise e
 
-    def generate_templates(self, job_data=None, incremental=True):
+    def generate_templates(self, previous_job_data=None, incremental=True):
         """
         Generate job description templates based on client job descriptions
 
@@ -75,8 +75,10 @@ class JobDescriptionBuilder:
         """
         from difflib import SequenceMatcher
 
-        if job_data is None:
+        if previous_job_data is None:
             job_data = self.load_job_descriptions()
+        else:
+            job_data = previous_job_data
 
         # Load existing templates and previous descriptions
         existing_templates = {}
@@ -90,9 +92,6 @@ class JobDescriptionBuilder:
                 logging.warning(
                     f"Could not load existing templates: {e}. Will create new ones for all clients."
                 )
-
-        # Load previous job descriptions for comparison
-        previous_job_data = getattr(self, "_previous_job_data", {})
 
         jd_templates = existing_templates.copy() if incremental else {}
         processed_clients = []
