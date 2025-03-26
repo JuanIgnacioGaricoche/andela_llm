@@ -17,6 +17,6 @@ class JobPayload(BaseModel):
     skills: List[JobSkill] = Field(description="A list of skills required for the job")
     status: int = Field(description="If the request was successful or not (200 for success, 422 for failure)")
     years_work_experience: int = Field(description="The number of years of work experience required for the job")
-    locations: List[str] = Field(description="Locations of the job following the ISO3 code. E.g.: Brazil = BRA. If it doesn't exist, the default is null.", default=None)
-    timezone: int = Field(description="UTC Offset based on the timezone: e.g. UTC-3 = -3. Get the UTC from the first detected location. If it doesn't exist, the default is null.", default=None)
+    locations: List[str] = Field(description="Locations of the job following the ISO3 code. E.g.: Brazil = BRA. If it doesn't exist, the default is null.", default=[])
+    timezone: int = Field(description="UTC Offset based of the location/country or the mentioned in the text: e.g. UTC-3 = -3, Brazil = -3. ", default=None)
     overlap_hours: int = Field(description="The number of hours of overlap required by the job. If it doesn't exist, the default is null.", default=None)
