@@ -127,7 +127,7 @@ class JobRequirementsBuilder:
     def preprocess_text_replacements(self, question):
         for abbreviation, full_form in self.text_replacements.items():
             question = re.sub(rf'\b{re.escape(abbreviation)}\b', full_form, question)
-        return replaced_text
+        return question
 
     def create_job_post_information(self, question, client):
         try:
