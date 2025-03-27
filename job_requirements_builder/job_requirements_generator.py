@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import numpy as np
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
@@ -123,12 +124,16 @@ class JobRequirementsBuilder:
                       if skill['skill_importance'] > 1]
         return new_skills
 
+    def normalize_spaces(self, text):
+        return re.sub(r'\s+', ' ', text)
+
     def preprocess_tech_abbreviations(self, question):
         for abbreviation, full_form in self.tech_abbreviations.items():
             question = question.replace(abbreviation, full_form)
         return question
 
     def create_job_post_information(self, question, client):
+        question = self.normalize_spaces(question)
         try:
             question = self.preprocess_tech_abbreviations(question)
             query_embedding = self.embedding_model.get_embeddings([TextEmbeddingInput(question, self.task)])[0].values
