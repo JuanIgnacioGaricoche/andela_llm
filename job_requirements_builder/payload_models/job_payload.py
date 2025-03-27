@@ -9,6 +9,10 @@ class JobSkill(BaseModel):
     skill_importance: int = Field(description="The importance of the skill for the job (1-10)")
     experience_id: int = Field(description="The experience level required for the skill (1-5)")
 
+class JobSkillValidatorPayload(BaseModel):
+    skills: List[JobSkill] = Field(description="A list of skills required for the job")
+    status: int = Field(description="If the request was successful or not (200 for success, 422 for failure)")
+
 class JobPayload(BaseModel):
     title: str = Field(description="The job title")
     job_description: str = Field(description="A detailed description of the job")

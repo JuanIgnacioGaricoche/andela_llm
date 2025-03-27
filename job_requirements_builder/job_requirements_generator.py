@@ -5,7 +5,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from vertexai.language_models import TextEmbeddingInput, TextEmbeddingModel
 from job_requirements_builder.utils import load_json_from_gcs
-from job_requirements_builder.payload_models.job_payload import JobPayload
+from job_requirements_builder.payload_models.job_payload import JobPayload, JobSkillValidatorPayload
 from langchain_google_vertexai import ChatVertexAI
 
 
@@ -40,10 +40,36 @@ class JobRequirementsBuilder:
         with open(prompt_path, 'r') as file:
             self.prompt = file.read()
 
+        skill_validator_prompt_path = os.path.join(base_dir, 'data_etl', 'templates', 'skill_validator_prompt.txt')
+        with open(skill_validator_prompt_path, 'r') as file:
+            self.skill_validator_prompt = file.read()
+
     def load_client_info(self):
         client_jd_templates = load_json_from_gcs('job_requirements_builder/templates/job_description_templates.json')
         client_skills = load_json_from_gcs('job_requirements_builder/client_skills.json')
         return client_jd_templates, client_skills
+
+    def validate_skills(self, prompt, skills):
+        all_skills = self.get_all_skills()
+        skill_validator_prompt = self.skill_validator_prompt.format(question=prompt, recommended_skills=skills, skills_options=all_skills)
+        llm = ChatVertexAI(model="gemini-2.0-flash", temperature=0, do_sample=False, max_tokens=8192)
+        structured_llm = llm.with_structured_output(JobSkillValidatorPayload)
+        job_data = structured_llm.invoke(skill_validator_prompt)
+        if job_data is None:
+            return {"status": 422, "message": "Failed to retrieve data from VertexAI."}, [], [], {}, ""
+        job_data = job_data.model_dump()
+        return job_data['skills']
+
+    def get_all_skills(self):
+        with self.Session() as session:
+            result = session.execute(
+                text("""
+                    SELECT skill_name, canonical_id
+                    FROM skills
+                """),         )
+            results = result.fetchall()
+        return results
+
 
     def search_similar_skills(self, query_embedding, top_k=15):
         embedding = np.array(query_embedding).tolist()
@@ -52,6 +78,7 @@ class JobRequirementsBuilder:
                 text("""
                     SELECT skill_name, canonical_id
                     FROM skills
+                    WHERE recommendable_talent_count >= 100
                     ORDER BY embedding <=> CAST(:embedding AS vector)
                     LIMIT :top_k
                 """),
@@ -106,6 +133,7 @@ class JobRequirementsBuilder:
             question = self.preprocess_tech_abbreviations(question)
             query_embedding = self.embedding_model.get_embeddings([TextEmbeddingInput(question, self.task)])[0].values
             skill_results = self.search_similar_skills(query_embedding)
+            
             role_results = self.search_similar_roles(query_embedding)
             client_template = self.all_client_jd_templates.get(client, {})
             client_skills = self.all_client_skills.get(client, {})
@@ -122,7 +150,8 @@ class JobRequirementsBuilder:
             if job_data is None:
                 return {"status": 422, "message": "Failed to retrieve data from VertexAI."}, [], [], {}, ""
             job_data = job_data.model_dump()
-            job_data['skills'] = self.define_skill_importance(job_data['skills'])
+            validated_skill_results = self.validate_skills(question, job_data['skills'])
+            job_data['skills'] = self.define_skill_importance(validated_skill_results)
         except Exception as e:
             return {"status": 422, "message": f"Failed to generate job requirements data. Error: {e}"}, [], [], {}, ""
         return job_data, skill_results, role_results, client_skills, client_template

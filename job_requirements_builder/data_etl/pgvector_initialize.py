@@ -56,14 +56,15 @@ class PGVectorInitializer:
         with self.Session() as session:
             session.execute(
                 text("""
-                    INSERT INTO skills (skill_id, canonical_id, skill_name, skill_description, embedding)
-                    VALUES (:skill_id, :canonical_id, :skill_name, :skill_description, :embedding)
+                    INSERT INTO skills (skill_id, canonical_id, skill_name, skill_description, recommendable_talent_count, embedding)
+                    VALUES (:skill_id, :canonical_id, :skill_name, :skill_description, :recommendable_talent_count, :embedding)
                 """),
                 {
                     "skill_id": skill_info['skill_id'],
                     "canonical_id": skill_info['canonical_id'],
                     "skill_name": skill_info['skill_name'],
                     "skill_description": skill_info['skill_description'],
+                    "recommendable_talent_count": skill_info['recommendable_talent_count'],
                     "embedding": str(embedding)  # Convert to string for vector type
                 }
             )

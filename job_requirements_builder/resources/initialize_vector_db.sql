@@ -3,6 +3,7 @@
 CREATE TABLE IF NOT EXISTS skills (
     skill_id UUID PRIMARY KEY,
     canonical_id TEXT NOT NULL,
+    recommendable_talent_count INTEGER NOT NULL,
     skill_name TEXT NOT NULL,
     skill_description TEXT NOT NULL,
     embedding VECTOR(768)

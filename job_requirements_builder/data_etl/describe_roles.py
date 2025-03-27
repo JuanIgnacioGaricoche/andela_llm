@@ -59,7 +59,7 @@ class RoleDescriber:
         The role that you must describe is: {role_name}.
         """
         response = self.llm.models.generate_content(
-            model="gemini-1.5-flash", contents=[prompt]
+            model="gemini-2.0-flash", contents=[prompt]
         )
         return response.text
 

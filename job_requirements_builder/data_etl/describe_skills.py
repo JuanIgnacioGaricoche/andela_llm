@@ -24,14 +24,22 @@ class SkillDescriber:
         self.additional_context = json.load(
             open(os.path.join(self.base_dir, 'templates', 'skills_additional_context.json'), "r"))
         self.DB_URL = f"postgresql://{self.DB_USER}:{self.DB_PWD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
-        self.engine = create_engine(self.DB_URL)
 
+        self.TALENT_DB_USER = os.environ.get("TALENT_DB_USER")
+        self.TALENT_DB_PWD = os.environ.get("TALENT_DB_PWD")
+        self.TALENT_DB_HOST = os.environ.get("TALENT_DB_HOST")
+        self.TALENT_DB_PORT = os.environ.get("TALENT_DB_PORT", "5432")
+        self.TALENT_DB_NAME = os.environ.get("TALENT_DB_NAME")
+        self.TALENT_DB_URL = f"postgresql://{self.TALENT_DB_USER}:{self.TALENT_DB_PWD}@{self.TALENT_DB_HOST}:{self.TALENT_DB_PORT}/{self.TALENT_DB_NAME}"
+        self.engine = create_engine(self.DB_URL)
+        self.talent_engine = create_engine(self.TALENT_DB_URL)
+    
     def load_skill_list(self):
         try:
             sql_file_path = os.path.join(self.base_dir, '..', 'resources', 'valid_skills.sql')
             with open(sql_file_path, "r") as file:
                 sql_query = text(file.read())
-            with self.engine.connect() as connection:
+            with self.talent_engine.connect() as connection:
                 result = connection.execute(sql_query)
                 df = pd.DataFrame(result.fetchall(), columns=result.keys())
             return df.loc[df.name.isin(self.additional_context.keys()).values.argsort()[::-1]].reset_index(drop=True)
@@ -63,14 +71,15 @@ class SkillDescriber:
             skill_df = self.load_skill_list()
             skill_list_path = os.path.join(self.base_dir, 'templates', 'skill_list.json')
             skill_list = json.load(open(skill_list_path, "r")) if os.path.exists(skill_list_path) else []
-            for skill_id, skill_name, skill_canonical_id in tqdm(skill_df.to_numpy(), desc="Processing skills"):
+            for skill_id, skill_name, skill_canonical_id, talent_skill_count in tqdm(skill_df.to_numpy(), desc="Processing skills"):
                 if skill_name in [skill["skill_name"] for skill in skill_list]:
                     continue
                 skill_description = self.build_skill_description(skill_name)
                 skill_list.append(
                     {"skill_name": skill_name, "canonical_id": skill_canonical_id,
                      "skill_description": skill_description,
-                     "skill_id": skill_id})
+                     "skill_id": str(skill_id),
+                     "recommendable_talent_count": talent_skill_count})
                 with open(skill_list_path, "w") as json_file:
                     json.dump(skill_list, json_file, indent=4)
             upload_to_gcp(skill_list_path, SKILLS_LIST_PATH)
