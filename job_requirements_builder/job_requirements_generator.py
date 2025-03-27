@@ -26,13 +26,13 @@ class JobRequirementsBuilder:
 
         self.all_client_jd_templates, self.all_client_skills = self.load_client_info()
         self.load_prompt()
-        self.load_tech_abbreviations()
+        self.load_text_replacements()
 
-    def load_tech_abbreviations(self):
+    def load_text_replacements(self):
         base_dir = os.path.dirname(__file__)
-        tech_abbreviations_path = os.path.join(base_dir, 'data_etl', 'templates', 'tech_abbreviations.json')
+        tech_abbreviations_path = os.path.join(base_dir, 'data_etl', 'templates', 'text_replacements.json')
         with open(tech_abbreviations_path, 'r') as file:
-            self.tech_abbreviations = json.load(file)
+            self.text_replacements = json.load(file)
 
 
     def load_prompt(self):
@@ -53,7 +53,7 @@ class JobRequirementsBuilder:
     def validate_skills(self, prompt, skills):
         all_skills = self.get_all_skills()
         skill_validator_prompt = self.skill_validator_prompt.format(question=prompt, recommended_skills=skills, skills_options=all_skills)
-        llm = ChatVertexAI(model="gemini-2.0-flash", temperature=0, do_sample=False, max_tokens=8192)
+        llm = ChatVertexAI(model="gemini-2.0-flash", temperature=0, do_sample=False, max_tokens=8192, top_p=0, seed=42)
         structured_llm = llm.with_structured_output(JobSkillValidatorPayload)
         job_data = structured_llm.invoke(skill_validator_prompt)
         if job_data is None:
@@ -124,18 +124,14 @@ class JobRequirementsBuilder:
                       if skill['skill_importance'] > 1]
         return new_skills
 
-    def normalize_spaces(self, text):
-        return re.sub(r'\s+', ' ', text)
-
-    def preprocess_tech_abbreviations(self, question):
-        for abbreviation, full_form in self.tech_abbreviations.items():
-            question = question.replace(abbreviation, full_form)
-        return question
+    def preprocess_text_replacements(self, question):
+        for abbreviation, full_form in self.text_replacements.items():
+            question = re.sub(rf'\b{re.escape(abbreviation)}\b', full_form, question)
+        return replaced_text
 
     def create_job_post_information(self, question, client):
-        question = self.normalize_spaces(question)
         try:
-            question = self.preprocess_tech_abbreviations(question)
+            question = self.preprocess_text_replacements(question)
             query_embedding = self.embedding_model.get_embeddings([TextEmbeddingInput(question, self.task)])[0].values
             skill_results = self.search_similar_skills(query_embedding)
             
@@ -149,7 +145,7 @@ class JobRequirementsBuilder:
             prompt = self.enrich_llm_prompt(question, role_results, skill_results, client_skills, client_template,
                                             client_name)
 
-            llm = ChatVertexAI(model="gemini-2.0-flash", temperature=0, do_sample=False, max_tokens=8192)
+            llm = ChatVertexAI(model="gemini-2.0-flash", temperature=0, do_sample=False, max_tokens=8192, top_p=0, seed=42)
             structured_llm = llm.with_structured_output(JobPayload)
             job_data = structured_llm.invoke(prompt)
             if job_data is None:
@@ -163,7 +159,7 @@ class JobRequirementsBuilder:
 
 
 if __name__ == "__main__":
-    job_description = "I want a ror developer."
+    job_description = "I want a Data scientist from europe."
     client = "00aec858-5018-4d8e-a113-040aa27bb823"
     generator = JobRequirementsBuilder(
         dbname="pgvectordb",
