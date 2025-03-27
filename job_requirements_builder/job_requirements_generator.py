@@ -53,7 +53,7 @@ class JobRequirementsBuilder:
     def validate_skills(self, prompt, skills):
         all_skills = self.get_all_skills()
         skill_validator_prompt = self.skill_validator_prompt.format(question=prompt, recommended_skills=skills, skills_options=all_skills)
-        llm = ChatVertexAI(model="gemini-2.0-flash", temperature=0, do_sample=False, max_tokens=8192, top_p=0)
+        llm = ChatVertexAI(model="gemini-2.0-flash", temperature=0, do_sample=False, max_tokens=8192, top_p=0, seed=42)
         structured_llm = llm.with_structured_output(JobSkillValidatorPayload)
         job_data = structured_llm.invoke(skill_validator_prompt)
         if job_data is None:
@@ -145,7 +145,7 @@ class JobRequirementsBuilder:
             prompt = self.enrich_llm_prompt(question, role_results, skill_results, client_skills, client_template,
                                             client_name)
 
-            llm = ChatVertexAI(model="gemini-2.0-flash", temperature=0, do_sample=False, max_tokens=8192, seed=0, top_p=0)
+            llm = ChatVertexAI(model="gemini-2.0-flash", temperature=0, do_sample=False, max_tokens=8192, top_p=0, seed=42)
             structured_llm = llm.with_structured_output(JobPayload)
             job_data = structured_llm.invoke(prompt)
             if job_data is None:
