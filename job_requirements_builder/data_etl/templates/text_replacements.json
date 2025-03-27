@@ -1,6 +1,6 @@
 {
-    "Europe": "europe",
-    "LATAM": "latam",
+    "europe": "Europe",
+    "latam": "LATAM",
     "ASM": "Assembly",
     "BASIC": "Beginner's All-purpose Symbolic Instruction Code",
     "C": "C",
