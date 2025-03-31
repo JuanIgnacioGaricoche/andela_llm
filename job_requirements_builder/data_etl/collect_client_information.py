@@ -32,12 +32,8 @@ class ClientInformationCollector:
         )
 
     def clean_html_tags_and_links(self, text):
-        # Remove HTML tags
-        clean_text = re.sub(r"<[^>]+>", "", text)
         # Remove URLs (http/https links)
-        clean_text = re.sub(r"https?://\S+", "", clean_text)
-        # Remove markdown-style links [text](url)
-        clean_text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", clean_text)
+        clean_text = re.sub(r"https?://\S+", "", text)
         return clean_text
 
     def build_skill_per_client(self):
