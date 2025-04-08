@@ -108,7 +108,7 @@ class JobRequirementsBuilder:
             question=question,
             company=client_name,
             recommended_skills="\n".join(
-                [f"Skill Name: {skill[0]}" for skill in skill_results]),
+                [f"Skill Name: {skill[0]}, Canonical ID: {skill[1]}" for skill in skill_results]),
             recommended_roles="\n".join([f"Role: {role[1]}, Role ID: {role[0]}" for role in role_results]),
             job_description_template=client_template.get("template",""),
             job_skill_frequency=client_skills
@@ -160,11 +160,7 @@ class JobRequirementsBuilder:
 
 if __name__ == "__main__":
     job_description = """
-    Backend engineer - Strong experience with Ruby on Rails (Rails expertise is a primary requirement).
-Proficiency in JavaScript, HTML, and CSS for basic front-end interactions.
-Experience with MySQL databases, including query optimization and performance tuning.
-Ability to write unit and integration tests using Minitest.
-Understanding of web development concepts and the request-response cycle."""
+    Data Scientists with at least 7 overlapping hours with Brazil, who knows Deep Learning, Embeddings, Natural Language Processing, Pandas."""
     client = None
     generator = JobRequirementsBuilder(
         dbname=os.getenv("JOB_REQ_BUILDER_DATABASE_NAME") or "pgvectordb",
