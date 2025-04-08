@@ -160,8 +160,8 @@ class JobRequirementsBuilder:
 
 if __name__ == "__main__":
     job_description = """
-    Data Scientists with at least 7 overlapping hours with Brazil, who knows Deep Learning, Embeddings, Natural Language Processing, Pandas."""
-    client = None
+    I want a backend engineer from Brazil."""
+    client = "1383e0ff-7e65-4a24-a68e-cc9f946b8e62"
     generator = JobRequirementsBuilder(
         dbname=os.getenv("JOB_REQ_BUILDER_DATABASE_NAME") or "pgvectordb",
         user=os.getenv("JOB_REQ_BUILDER_DATABASE_USER") or "job_req_builder",
@@ -170,5 +170,3 @@ if __name__ == "__main__":
         host=os.getenv("JOB_REQ_BUILDER_DATABASE_HOST") or "localhost"
     )
     job_data = generator.create_job_post_information(job_description, client)
-    print(job_data)
-    print(job_data[0]['skills'])
