@@ -14,7 +14,7 @@ Roles that might be related to the job:
 {recommended_roles}
 
 --------------------------------------------
-This is a template with some instruction on how to build the job description:
+You must use this template from the company that has some instruction on how to build the job description:
 {job_description_template}
 
 --------------------------------------------
