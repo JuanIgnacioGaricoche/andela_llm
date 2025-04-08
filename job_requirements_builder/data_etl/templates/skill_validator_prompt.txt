@@ -10,12 +10,12 @@ This is the user request for the job position:
 {question}
 
 --------------------------------------------
-Do not select any other skills than the ones below:
+Compare with the list below and check if the skill exists in the previously selected skills:
 {skills_options}
 --------------------------------------------
 Here are some instructions to keep in mind when build a the final payload:
 
-1. Keep at most **8** skills. and distribute at total **20** importance points for each skill. If the skill is mentioned in the user request, give it a higher importance. Don't repeat skill importance between the skills.
+1. Keep at most **8** skills. and distribute at total **40** importance points for each skill. If the skill is mentioned in the user request, give it a higher importance. Don't repeat skill importance between the skills.
 2. If there is no skill mentioned in the user request, then keep the Skills previously selected.
 3. Less skills is better, but make sure to include the most important ones.
 4. Avoid adding skills that do the same thing, unless it is specified in the user request (prompt). Pick the most popular one.

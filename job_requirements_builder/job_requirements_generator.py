@@ -118,7 +118,7 @@ class JobRequirementsBuilder:
     def define_skill_importance(self, skill_results):
         new_skills = [{'canonical_id': skill['canonical_id'],
                        'experience_id': skill['experience_id'],
-                       'required': skill['skill_importance'] > 3,
+                       'required': skill['skill_importance'] > 5,
                        'name': skill['name']}
                       for skill in skill_results
                       if skill['skill_importance'] > 1]
@@ -160,7 +160,11 @@ class JobRequirementsBuilder:
 
 if __name__ == "__main__":
     job_description = """
-    Data Scientists with at least 7 overlapping hours with Brazil, who knows Deep Learning, Embeddings, Natural Language Processing, Pandas."""
+    Backend engineer - Strong experience with Ruby on Rails (Rails expertise is a primary requirement).
+Proficiency in JavaScript, HTML, and CSS for basic front-end interactions.
+Experience with MySQL databases, including query optimization and performance tuning.
+Ability to write unit and integration tests using Minitest.
+Understanding of web development concepts and the request-response cycle."""
     client = None
     generator = JobRequirementsBuilder(
         dbname=os.getenv("JOB_REQ_BUILDER_DATABASE_NAME") or "pgvectordb",

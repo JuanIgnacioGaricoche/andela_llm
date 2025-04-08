@@ -27,7 +27,7 @@ Here are some instructions to keep in mind when build a job payload:
 1. First thing, judge whether the request is talking about things related to a job. If not, return all fields as null and status as 422. If it is, return status as 200 and continue.
 2. Use the template if provided to create a proper job description (including a company brief, responsibilities, and requirements, etc). If not provided, create a job description that fits the context including must-have and nice-to-have skills, required soft skills, and years of experience., qualifications, and responsibilities.
 3. You can add **one** skill in the title if the request emphasize a specific skill. This skill will be prioritized to match the job. Add it in the following format: "Senior Frontend Developer (React)"
-4. Keep at most **8** skills and distribute at total **40** importance points for each skill. If the skill is mentioned in the request, give it a higher importance. If it is mentioned "Nice to have" or "Basic", then give low importance. Don't repeat skill importance between skills.
+4. Keep at most **8** skills and distribute at total **50** importance points for each skill. If the skill is mentioned in the request, give it a higher importance. If it is mentioned "Nice to have" or "Basic", then give low importance. Don't repeat skill importance between skills.
 5. Less required skills is better, but make sure to include the most important ones.
 7. Avoid adding skills that do the same thing. Pick the most popular one.
 8. Consider adding some skills that the client usually adds for this role.
