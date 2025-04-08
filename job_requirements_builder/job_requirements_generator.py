@@ -108,7 +108,7 @@ class JobRequirementsBuilder:
             question=question,
             company=client_name,
             recommended_skills="\n".join(
-                [f"Skill Name: {skill[0]}, Canonical ID {skill[1]}" for skill in skill_results]),
+                [f"Skill Name: {skill[0]}" for skill in skill_results]),
             recommended_roles="\n".join([f"Role: {role[1]}, Role ID: {role[0]}" for role in role_results]),
             job_description_template=client_template.get("template",""),
             job_skill_frequency=client_skills
@@ -134,7 +134,7 @@ class JobRequirementsBuilder:
             question = self.preprocess_text_replacements(question)
             query_embedding = self.embedding_model.get_embeddings([TextEmbeddingInput(question, self.task)])[0].values
             skill_results = self.search_similar_skills(query_embedding)
-            
+
             role_results = self.search_similar_roles(query_embedding)
             client_template = self.all_client_jd_templates.get(client, {})
             client_skills = self.all_client_skills.get(client, {})
@@ -159,14 +159,16 @@ class JobRequirementsBuilder:
 
 
 if __name__ == "__main__":
-    job_description = "I want a Data scientist from europe."
-    client = "00aec858-5018-4d8e-a113-040aa27bb823"
+    job_description = """
+    Data Scientists with at least 7 overlapping hours with Brazil, who knows Deep Learning, Embeddings, Natural Language Processing, Pandas."""
+    client = None
     generator = JobRequirementsBuilder(
-        dbname="pgvectordb",
-        user="myuser",
-        password="mypassword",
-        port=5483,
-        host="localhost"
+        dbname=os.getenv("JOB_REQ_BUILDER_DATABASE_NAME") or "pgvectordb",
+        user=os.getenv("JOB_REQ_BUILDER_DATABASE_USER") or "job_req_builder",
+        password=os.getenv("JOB_REQ_BUILDER_DATABASE_PWD") or "mypassword",
+        port=os.getenv("JOB_REQ_BUILDER_DATABASE_PORT") or 5483,
+        host=os.getenv("JOB_REQ_BUILDER_DATABASE_HOST") or "localhost"
     )
     job_data = generator.create_job_post_information(job_description, client)
     print(job_data)
+    print(job_data[0]['skills'])

@@ -10,7 +10,7 @@ This is the user request for the job position:
 {question}
 
 --------------------------------------------
-The skills options that you may select from are:
+Do not select any other skills than the ones below:
 {skills_options}
 --------------------------------------------
 Here are some instructions to keep in mind when build a the final payload:
@@ -22,3 +22,4 @@ Here are some instructions to keep in mind when build a the final payload:
 5. Don't select from the skills options unless: It is mentioned in the user request, or was previously selected.
 6. If the user request mentions that a skill is: Must Have / Mandatory / Required -> Treat it with high importance.
 7. If the user request mentions that a skill is: Nice to have / Optional -> Treat it with low to medium importance.
+8. There are some errors like "Deep Learning being extracted", be sure to remove them.
