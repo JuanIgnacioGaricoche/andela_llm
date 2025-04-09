@@ -61,10 +61,10 @@ class JobRequirementsBuilder:
         if job_data is None:
             return {"status": 422, "message": "Failed to retrieve data from VertexAI."}, [], [], {}, ""
         job_data = job_data.model_dump()
-
+        all_skill_names = {s[0] for s in all_skills}
         filtered_job_data_skills = [
             skill for skill in job_data['skills']
-            if skill['name'] in {s[0] for s in all_skills}
+            if skill['name'] in all_skill_names
         ]
 
         # Update job_data['skills'] with the filtered list
