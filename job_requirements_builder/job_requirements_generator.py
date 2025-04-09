@@ -4,6 +4,8 @@ import re
 import numpy as np
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
+from dotenv import load_dotenv
+load_dotenv()
 from vertexai.language_models import TextEmbeddingInput, TextEmbeddingModel
 from job_requirements_builder.utils import load_json_from_gcs
 from job_requirements_builder.payload_models.job_payload import JobPayload, JobSkillValidatorPayload
@@ -12,9 +14,10 @@ from langchain_google_vertexai import ChatVertexAI
 
 class JobRequirementsBuilder:
     def __init__(self, dbname, user, password, port, host):
+        
         self.embedding_model = TextEmbeddingModel.from_pretrained("text-embedding-005")
         self.task = "RETRIEVAL_DOCUMENT"
-
+        self.seed = 42
         self.engine = create_engine(
             f"postgresql://{user}:{password}@{host}:{port}/{dbname}",
             pool_size=20,
@@ -53,12 +56,20 @@ class JobRequirementsBuilder:
     def validate_skills(self, prompt, skills):
         all_skills = self.get_all_skills()
         skill_validator_prompt = self.skill_validator_prompt.format(question=prompt, recommended_skills=skills, skills_options=all_skills)
-        llm = ChatVertexAI(model="gemini-2.0-flash", temperature=0, do_sample=False, max_tokens=8192, top_p=0, seed=42)
+        llm = ChatVertexAI(model="gemini-2.0-flash", temperature=0, do_sample=False, max_tokens=8192, top_p=0, seed=self.seed)
         structured_llm = llm.with_structured_output(JobSkillValidatorPayload)
         job_data = structured_llm.invoke(skill_validator_prompt)
         if job_data is None:
             return {"status": 422, "message": "Failed to retrieve data from VertexAI."}, [], [], {}, ""
         job_data = job_data.model_dump()
+
+        filtered_job_data_skills = [
+            skill for skill in job_data['skills']
+            if skill['name'] in {s[0] for s in all_skills}
+        ]
+
+        # Update job_data['skills'] with the filtered list
+        job_data['skills'] = filtered_job_data_skills
         return job_data['skills']
 
     def get_all_skills(self):
@@ -67,6 +78,7 @@ class JobRequirementsBuilder:
                 text("""
                     SELECT skill_name, canonical_id
                     FROM skills
+                    ORDER BY skill_name, canonical_id
                 """),         )
             results = result.fetchall()
         return results
@@ -80,7 +92,7 @@ class JobRequirementsBuilder:
                     SELECT skill_name, canonical_id
                     FROM skills
                     WHERE recommendable_talent_count >= 100
-                    ORDER BY embedding <=> CAST(:embedding AS vector)
+                    ORDER BY embedding <=> CAST(:embedding AS vector), skill_name, canonical_id
                     LIMIT :top_k
                 """),
                 {"embedding": str(embedding), "top_k": top_k}
@@ -139,8 +151,11 @@ class JobRequirementsBuilder:
             client_template = self.all_client_jd_templates.get(client, {})
             client_skills = self.all_client_skills.get(client, {})
             client_name = client_skills.get("client_name", "")
-            client_skills = {role: values for role, values in client_skills.get("skill_roles", {}).items()
-                             if role in [r[1] for r in role_results[:5]]}
+            
+            # Sort role results for deterministic filtering
+            sorted_role_results = sorted(role_results, key=lambda x: (x[0], x[1]))
+            client_skills = {role: values for role, values in sorted(client_skills.get("skill_roles", {}).items())
+                             if role in [r[1] for r in sorted_role_results[:5]]}
 
             prompt = self.enrich_llm_prompt(question, role_results, skill_results, client_skills, client_template,
                                             client_name)
@@ -160,13 +175,17 @@ class JobRequirementsBuilder:
 
 if __name__ == "__main__":
     job_description = """
-    I want a backend engineer from Brazil."""
-    client = "1383e0ff-7e65-4a24-a68e-cc9f946b8e62"
+        5 years of experience in Software Engineering.
+        5 years of experience in Web Application Development.
+        Experience in Java, Spring Framework, Python.
+        Experience with Elixir Phoenix or other Erlang/ OTP projects is a plus.
+        Proven proficiency in Javascript, CSS, and HTML."""
+    client = None
     generator = JobRequirementsBuilder(
         dbname=os.getenv("JOB_REQ_BUILDER_DATABASE_NAME") or "pgvectordb",
         user=os.getenv("JOB_REQ_BUILDER_DATABASE_USER") or "job_req_builder",
         password=os.getenv("JOB_REQ_BUILDER_DATABASE_PWD") or "mypassword",
         port=os.getenv("JOB_REQ_BUILDER_DATABASE_PORT") or 5483,
-        host=os.getenv("JOB_REQ_BUILDER_DATABASE_HOST") or "localhost"
+        host=os.getenv("JOB_REQ_BUILDER_DATABASE_HOST") or "localhost",
     )
     job_data = generator.create_job_post_information(job_description, client)
