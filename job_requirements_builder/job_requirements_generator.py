@@ -155,7 +155,7 @@ class JobRequirementsBuilder:
             prompt = self.enrich_llm_prompt(question, role_results, skill_results, client_skills, client_template,
                                             client_name)
 
-            llm = ChatVertexAI(model="gemini-2.0-flash", temperature=0, do_sample=False, max_tokens=8192, top_p=0, seed=42)
+            llm = ChatVertexAI(model="gemini-2.0-flash", temperature=0, do_sample=False, max_tokens=8192, top_p=0, seed=self.seed)
             structured_llm = llm.with_structured_output(JobPayload)
             job_data = structured_llm.invoke(prompt)
             if job_data is None:
