@@ -4,8 +4,7 @@ import re
 import numpy as np
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
-from dotenv import load_dotenv
-load_dotenv()
+
 from vertexai.language_models import TextEmbeddingInput, TextEmbeddingModel
 from job_requirements_builder.utils import load_json_from_gcs
 from job_requirements_builder.payload_models.job_payload import JobPayload, JobSkillValidatorPayload
@@ -151,12 +150,8 @@ class JobRequirementsBuilder:
             client_template = self.all_client_jd_templates.get(client, {})
             client_skills = self.all_client_skills.get(client, {})
             client_name = client_skills.get("client_name", "")
-            
-            # Sort role results for deterministic filtering
-            sorted_role_results = sorted(role_results, key=lambda x: (x[0], x[1]))
-            client_skills = {role: values for role, values in sorted(client_skills.get("skill_roles", {}).items())
-                             if role in [r[1] for r in sorted_role_results[:5]]}
-
+            client_skills = {role: values for role, values in client_skills.get("skill_roles", {}).items()
+                             if role in [r[1] for r in role_results[:5]]}
             prompt = self.enrich_llm_prompt(question, role_results, skill_results, client_skills, client_template,
                                             client_name)
 
