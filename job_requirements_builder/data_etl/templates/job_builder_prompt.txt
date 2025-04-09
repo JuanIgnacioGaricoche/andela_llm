@@ -10,7 +10,7 @@ If you don't have at least 5 skills, please add more skills from the options bel
 {recommended_skills}
 
 --------------------------------------------
-Roles that might be related to the job:
+You must use one of the roles that are listed here:
 {recommended_roles}
 
 --------------------------------------------
