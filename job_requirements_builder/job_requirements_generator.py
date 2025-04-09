@@ -4,7 +4,6 @@ import re
 import numpy as np
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
-
 from vertexai.language_models import TextEmbeddingInput, TextEmbeddingModel
 from job_requirements_builder.utils import load_json_from_gcs
 from job_requirements_builder.payload_models.job_payload import JobPayload, JobSkillValidatorPayload
@@ -82,6 +81,21 @@ class JobRequirementsBuilder:
             results = result.fetchall()
         return results
 
+    def get_all_roles(self):
+        with self.Session() as session:
+            result = session.execute(
+                text("""
+                    SELECT role_id, role_name
+                    FROM role
+                    ORDER BY role_id, role_name
+                """),         )
+            results = result.fetchall()
+        return results
+
+    def validate_role_name(self, role):
+        all_roles = self.get_all_roles()
+        all_role_names = {r[1] for r in all_roles}
+        return role if role in all_role_names else 'Other'
 
     def search_similar_skills(self, query_embedding, top_k=15):
         embedding = np.array(query_embedding).tolist()
@@ -163,6 +177,7 @@ class JobRequirementsBuilder:
             job_data = job_data.model_dump()
             validated_skill_results = self.validate_skills(question, job_data['skills'])
             job_data['skills'] = self.define_skill_importance(validated_skill_results)
+            job_data['role'] = self.validate_role_name(job_data['role'])
         except Exception as e:
             return {"status": 422, "message": f"Failed to generate job requirements data. Error: {e}"}, [], [], {}, ""
         return job_data, skill_results, role_results, client_skills, client_template
@@ -170,11 +185,7 @@ class JobRequirementsBuilder:
 
 if __name__ == "__main__":
     job_description = """
-        5 years of experience in Software Engineering.
-        5 years of experience in Web Application Development.
-        Experience in Java, Spring Framework, Python.
-        Experience with Elixir Phoenix or other Erlang/ OTP projects is a plus.
-        Proven proficiency in Javascript, CSS, and HTML."""
+        I want a java developer"""
     client = None
     generator = JobRequirementsBuilder(
         dbname=os.getenv("JOB_REQ_BUILDER_DATABASE_NAME") or "pgvectordb",
