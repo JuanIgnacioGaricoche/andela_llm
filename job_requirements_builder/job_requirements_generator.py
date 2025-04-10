@@ -177,7 +177,7 @@ class JobRequirementsBuilder:
             job_data = job_data.model_dump()
             validated_skill_results = self.validate_skills(question, job_data['skills'])
             job_data['skills'] = self.define_skill_importance(validated_skill_results)
-            job_data['role'] = self.validate_role_name(job_data['role'])
+            job_data['role_name'] = self.validate_role_name(job_data['role_name'])
         except Exception as e:
             return {"status": 422, "message": f"Failed to generate job requirements data. Error: {e}"}, [], [], {}, ""
         return job_data, skill_results, role_results, client_skills, client_template
