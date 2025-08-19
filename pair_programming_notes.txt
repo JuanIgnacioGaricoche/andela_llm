@@ -1,0 +1,27 @@
+from pydantic import BaseModel, Field
+
+class TalentRole(BaseModel):
+    """Model for a talent's role at a company"""
+    role_name: str = Field(..., description="The name of the role")
+    role_id: str = Field(...,
+        description="The id of the role"
+    )
+
+
+from langchain_google_vertexai import ChatVertexAI
+_CHAT_LLM = ChatVertexAI(model="gemini-1.5-flash", temperature=0) --update to 2.0
+structured_llm = _CHAT_LLM.with_structured_output(TalentRole)
+result = structured_llm.invoke(prompt)
+
+You're a matcher bot that only returns JSON
+Take all the talent information
+Use the query from 06_testing_rag to retrieve roles that might be relevant (add the role name and role_id)
+Build a prompt
+You're a matcher ...
+Here is the roles that might be relevant:
+Here is the talent information
+Instructions:
+Analyze the information about the talent and pick which is the role that is most suitable for them
+Ensure that you pick the role_id and role_name
+Return only the json file, remove every text not included in the json
+ 

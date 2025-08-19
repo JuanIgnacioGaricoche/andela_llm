@@ -1,0 +1,9 @@
+streamlit==1.32.0
+hydralit==1.0.14
+streamlit-tags==1.2.8
+psycopg2-binary==2.9.9
+numpy==1.26.3
+pandas==2.2.0
+langchain-google-vertexai==2.0.21
+pydantic==2.5.3
+db-dtypes<1.4.3
